@@ -11,3 +11,6 @@ server/factory.db-journal
 server/license.lic
 storage/
 Storage/
+google_drive/
+extracted_cardboard_psr/
+extracted_laminated_psr/
