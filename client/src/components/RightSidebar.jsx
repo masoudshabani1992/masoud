@@ -61,7 +61,6 @@ export default function RightSidebar({
 
   // Submenu open states (auto-expand if child active)
   const [openSubmenu, setOpenSubmenu] = useState(() => {
-    if (['marketing', 'calculator'].includes(activeTab)) return 'mkt';
     if (['production_orders', 'production_orders_offset', 'digital_orders', 'service_orders'].includes(activeTab)) return 'prod';
     if (['warehouse_inventory', 'warehouse_cardboard', 'warehouse_sheet_carton', 'warehouse_single_face', 'warehouse_cellophane', 'warehouse_pvc_film', 'warehouse_ink'].includes(activeTab)) return 'wh';
     if (['dashboard', 'kanban', 'archive'].includes(activeTab)) return 'dash';
@@ -168,16 +167,16 @@ export default function RightSidebar({
             </button>
           )}
 
-          {/* Quick New Order Button: "سفارش جدید" in Marketing Emerald Green */}
+          {/* Quick New Order Button: "سفارش جدید و برآورد قیمت" in Marketing Emerald Green */}
           {canCreateOrder && (
             <button
               onClick={() => handleNavClick('new_order')}
-              className={`w-full py-2.5 px-3.5 btn-marketing-green flex items-center justify-center gap-2 text-xs font-black transition-all ${
+              className={`w-full py-2.5 px-3.5 btn-marketing-green flex items-center justify-center gap-2 text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'new_order' ? 'ring-2 ring-emerald-300 font-black' : ''
               }`}
             >
               <PlusCircle className="w-4 h-4 text-emerald-100" />
-              <span>سفارش جدید</span>
+              <span>سفارش جدید و برآورد قیمت</span>
             </button>
           )}
 
@@ -240,67 +239,48 @@ export default function RightSidebar({
               </button>
             )}
 
-            {/* کارتابل استعلام و بازاریابی (شامل کارتابل استعلامات و ماشین‌حساب قیمت) */}
+            {/* سفارش جدید و برآورد قیمت */}
+            {canCreateOrder && (
+              <button
+                onClick={() => handleNavClick('new_order')}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'new_order' || activeTab === 'calculator'
+                    ? 'bg-emerald-100 text-emerald-950 font-black border border-emerald-300/80 shadow-2xs'
+                    : 'text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    activeTab === 'new_order' || activeTab === 'calculator'
+                      ? 'bg-emerald-200 text-emerald-900'
+                      : 'bg-emerald-50 text-emerald-700'
+                  }`}>
+                    <PlusCircle className="w-4 h-4" />
+                  </div>
+                  <span>سفارش جدید و برآورد قیمت</span>
+                </div>
+              </button>
+            )}
+
+            {/* کارتابل استعلام و بازرگانی */}
             {canMarketing && (
-              <div className="space-y-1">
-                <button
-                  onClick={() => toggleSubmenu('mkt')}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                    activeTab === 'marketing' || activeTab === 'calculator'
-                      ? 'bg-emerald-100 text-emerald-950 font-black border border-emerald-300/80 shadow-2xs'
-                      : 'text-slate-700 hover:bg-emerald-50/60 hover:text-emerald-900'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                      activeTab === 'marketing' || activeTab === 'calculator'
-                        ? 'bg-emerald-200 text-emerald-900'
-                        : 'bg-emerald-50 text-emerald-700'
-                    }`}>
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <span>استعلام و بازاریابی</span>
+              <button
+                onClick={() => handleNavClick('marketing')}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'marketing'
+                    ? 'bg-teal-100 text-teal-950 font-black border border-teal-300/80 shadow-2xs'
+                    : 'text-slate-700 hover:bg-teal-50/60 hover:text-teal-900'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${
+                    activeTab === 'marketing' ? 'bg-teal-200 text-teal-900' : 'bg-teal-50 text-teal-700'
+                  }`}>
+                    <Users className="w-4 h-4" />
                   </div>
-                  <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                    openSubmenu === 'mkt' ? 'rotate-180 text-emerald-700' : ''
-                  }`} />
-                </button>
-
-                {/* Submenu Items for Marketing */}
-                {openSubmenu === 'mkt' && (
-                  <div className="pr-5 pl-2 py-1 space-y-1 animate-slide-down border-r-2 border-emerald-300 mr-3">
-                    <button
-                      onClick={() => handleNavClick('marketing')}
-                      className={`w-full text-right px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${
-                        activeTab === 'marketing'
-                          ? 'bg-emerald-600 text-white font-black shadow-xs'
-                          : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Users className="w-3.5 h-3.5" />
-                        <span>۱. کارتابل استعلامات</span>
-                      </div>
-                    </button>
-
-                    {canCalculator && (
-                      <button
-                        onClick={() => handleNavClick('calculator')}
-                        className={`w-full text-right px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-between ${
-                          activeTab === 'calculator'
-                            ? 'bg-emerald-600 text-white font-black shadow-xs'
-                            : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Calculator className="w-3.5 h-3.5" />
-                          <span>۲. ماشین‌حساب برآورد قیمت</span>
-                        </div>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+                  <span>کارتابل استعلام و بازرگانی</span>
+                </div>
+              </button>
             )}
           </div>
 

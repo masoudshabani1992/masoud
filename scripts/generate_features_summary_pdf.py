@@ -14,7 +14,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
 # Register Vazirmatn TTF Fonts
-FONTS_DIR = os.path.join(os.path.dirname(__file__), '..', 'node_modules', 'vazirmatn', 'fonts', 'ttf')
+FONTS_DIR = os.path.join(os.path.dirname(__file__), '..', 'client', 'node_modules', 'vazirmatn', 'fonts', 'ttf')
 pdfmetrics.registerFont(TTFont('Vazir', os.path.join(FONTS_DIR, 'Vazirmatn-Regular.ttf')))
 pdfmetrics.registerFont(TTFont('Vazir-Bold', os.path.join(FONTS_DIR, 'Vazirmatn-Bold.ttf')))
 pdfmetrics.registerFont(TTFont('Vazir-Black', os.path.join(FONTS_DIR, 'Vazirmatn-Black.ttf')))

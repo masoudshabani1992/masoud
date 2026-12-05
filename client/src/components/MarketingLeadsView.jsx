@@ -229,7 +229,7 @@ const STAGE_NAMES = {
   10: '۱۰. سالن تولید و تحویل'
 };
 
-export default function MarketingLeadsView({ onNavigateToKanban }) {
+export default function MarketingLeadsView({ onNavigateToKanban, onOpenInOrderForm }) {
   const { currentUser, role } = useAuth();
   const isMarketer = role === 'marketer';
   const isCommercialOrCeo = role === 'sales' || role === 'ceo' || role === 'admin' || role === 'secretary' || role === 'accounting';
@@ -828,6 +828,31 @@ export default function MarketingLeadsView({ onNavigateToKanban }) {
       alert(err.message || 'خطا در ثبت استعلام.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Open Unified Order & Estimator Form
+  const handleOpenUnifiedEstimator = (lead) => {
+    if (onOpenInOrderForm) {
+      onOpenInOrderForm({
+        title: lead.title,
+        customer_name: lead.customer_name,
+        customer_phone: lead.customer_phone,
+        quantity: lead.quantity || 5000,
+        cardboard_type: lead.cardboard_type || 'مقوای ایندربرد (FBB)',
+        cardboard_grammage: lead.grammage || 350,
+        print_type: lead.print_type || 'افست',
+        print_colors_count: lead.print_colors_count || 4,
+        has_cellophane: Boolean(lead.cellophane_type && lead.cellophane_type !== 'بدون سلفون' && lead.cellophane_type !== 'none'),
+        cellophane_type: lead.cellophane_type || 'سلفون حرارتی مات',
+        has_uv: Boolean(lead.has_uv),
+        has_foil: Boolean(lead.has_foil),
+        has_emboss: Boolean(lead.has_emboss),
+        has_sheet: lead.main_category === 'لمینتی' || lead.main_category === 'کارتن',
+        general_notes: lead.notes || ''
+      });
+    } else {
+      handleOpenEstimateModal(lead);
     }
   };
 
@@ -2141,15 +2166,15 @@ export default function MarketingLeadsView({ onNavigateToKanban }) {
                           </button>
                         )}
 
-                        {/* Commercial / CEO: Estimate Price Button */}
+                        {/* Commercial / CEO: Estimate Price Button in Unified Form */}
                         {isCommercialOrCeo && (
                           <button
                             type="button"
-                            onClick={() => handleOpenEstimateModal(lead)}
-                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-sm"
+                            onClick={() => handleOpenUnifiedEstimator(lead)}
+                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-sm cursor-pointer"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>{isPending ? 'برآورد و اعلام قیمت' : 'ویرایش قیمت'}</span>
+                            <span>{isPending ? 'برآورد و صدور سفارش در فرم جامع' : 'ویرایش مشخصات و قیمت'}</span>
                           </button>
                         )}
 

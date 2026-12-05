@@ -558,16 +558,18 @@ export default function App() {
             />
           )}
 
-          {/* Full-Page New Order View */}
-          {activeTab === 'new_order' && (
+          {/* Full-Page Unified New Order & Live Price Estimator (سامانه یکپارچه سفارش جدید و برآورد قیمت) */}
+          {(activeTab === 'new_order' || activeTab === 'calculator') && (
             <IndustrialOrderForm
-              initialData={reorderData}
+              initialData={reorderData || selectedLeadSpecs}
               onCancel={() => {
                 setReorderData(null);
+                setSelectedLeadSpecs(null);
                 navigateTab('hub');
               }}
               onOrderSaved={() => {
                 setReorderData(null);
+                setSelectedLeadSpecs(null);
                 fetchProjects();
                 navigateTab('hub');
               }}
@@ -694,20 +696,6 @@ export default function App() {
             />
           )}
 
-          {/* Full-Page Industrial Price Calculator with Marketer Inquiries */}
-          {activeTab === 'calculator' && (
-            <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-              <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
-                <h2 className="text-xl font-black text-slate-800">ماشین حساب برآورد صنعتی قیمت جعبه و استعلام بازاریابی</h2>
-                <span className="text-xs font-bold text-slate-500">برآورد قیمت روز استعلام‌های بازاریاب و فرمول‌های صنعتی</span>
-              </div>
-              <CalculatorView
-                initialSpecs={selectedLeadSpecs}
-                onLeadEstimated={() => fetchNotificationsCount()}
-              />
-            </div>
-          )}
-
           {/* Marketing Leads & Field Sales Hub */}
           {activeTab === 'marketing' && (
             <MarketingLeadsView
@@ -715,6 +703,10 @@ export default function App() {
                 if (role !== 'marketer') {
                   navigateTab('kanban');
                 }
+              }}
+              onOpenInOrderForm={(leadSpecs) => {
+                setSelectedLeadSpecs(leadSpecs);
+                navigateTab('new_order');
               }}
             />
           )}

@@ -280,10 +280,10 @@ export default function DepartmentHubView({
 
           <button
             onClick={onOpenNewOrder}
-            className="px-5 py-2.5 btn-marketing-green text-white font-black rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2"
+            className="px-5 py-2.5 btn-marketing-green text-white font-black rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer"
           >
             <PlusCircle className="w-4 h-4 text-emerald-100" />
-            <span>سفارش جدید</span>
+            <span>سفارش جدید و برآورد قیمت</span>
           </button>
         </div>
       </div>
@@ -897,27 +897,27 @@ export default function DepartmentHubView({
           );
         })()}
 
-        {/* ================= ROW 4: ماشین حساب برآورد قیمت (Price Calculator) ================= */}
+        {/* ================= ROW 4: سفارش جدید و برآورد صنعتی قیمت ================= */}
         {(() => {
-          const hasAccess = role === 'accounting' || role === 'estimation' || role === 'ceo' || role === 'admin' || role === 'sales';
+          const hasAccess = role === 'accounting' || role === 'estimation' || role === 'ceo' || role === 'admin' || role === 'sales' || role === 'marketer' || role === 'secretary';
           return (
             <div
               onClick={() => {
                 if (!hasAccess && role !== 'ceo' && role !== 'admin') {
                   setAccessDeniedModal({
-                    targetName: 'برآورد صنعتی قیمت',
+                    targetName: 'سفارش جدید و برآورد صنعتی قیمت',
                     userRoleName: currentUser?.department || role
                   });
                   return;
                 }
-                onNavigateDepartment('calculator');
+                onNavigateDepartment('new_order');
               }}
               className={`relative h-48 sm:h-56 rounded-3xl p-5 text-cyan-950 flex flex-col items-center justify-center cursor-pointer transition-all duration-300 hover:scale-[1.03] hover:shadow-xl border-2 bg-gradient-to-br from-cyan-100 via-sky-100/80 to-blue-200/90 ${
                 hasAccess ? 'border-cyan-300 ring-4 ring-cyan-200/40 shadow-sm' : 'border-cyan-200/60 opacity-80'
               } group overflow-hidden`}
             >
               {!hasAccess && (
-                <div className="absolute top-3.5 left-3.5 bg-cyan-950/10 text-cyan-900 p-1.5 rounded-xl backdrop-blur-xs" title="نیازمند دسترسی برآورد قیمت">
+                <div className="absolute top-3.5 left-3.5 bg-cyan-950/10 text-cyan-900 p-1.5 rounded-xl backdrop-blur-xs" title="نیازمند دسترسی سفارش و برآورد قیمت">
                   <Lock className="w-4 h-4" />
                 </div>
               )}
@@ -927,9 +927,9 @@ export default function DepartmentHubView({
               </div>
 
               <div className="text-center mt-2">
-                <h2 className="text-xl sm:text-2xl font-black text-cyan-950">برآورد صنعتی قیمت</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-cyan-950">سفارش جدید و برآورد قیمت</h2>
                 <span className="text-xs sm:text-sm font-bold text-cyan-800 block -mt-0.5">
-                  Cost Estimation
+                  Order & Cost Estimation
                 </span>
               </div>
             </div>

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../api/client';
-import { matchProduct, formatNumber, showSuccessToast } from '../utils/helpers';
+import { matchProduct, formatNumber, formatToman, showSuccessToast } from '../utils/helpers';
+import { useAuth } from '../context/AuthContext';
 import {
   Save,
   Printer,
@@ -24,10 +25,195 @@ import {
   Hash,
   ChevronLeft,
   Search,
-  X
+  X,
+  DollarSign,
+  TrendingUp,
+  Percent,
+  Sliders,
+  Send,
+  Eye,
+  FileSpreadsheet,
+  Award
 } from 'lucide-react';
 
+/**
+ * Pure Synchronous Industrial Packaging Cost Engine
+ */
+export function calculatePackagingLiveCost(data) {
+  const qty = Math.max(1, parseInt(data.quantity) || 5000);
+  const ups = Math.max(1, parseInt(data.boxes_per_sheet) || 1);
+  const wastePercent = parseFloat(data.print_waste) || 5;
+
+  const netSheets = Math.ceil(qty / ups);
+  const wasteSheets = Math.ceil(netSheets * (wastePercent / 100));
+  const totalSheets = netSheets + wasteSheets;
+
+  const cLengthM = (parseFloat(data.cardboard_length) || 1000) / 1000;
+  const cWidthM = (parseFloat(data.cardboard_width) || 600) / 1000;
+  const sheetAreaM2 = Math.max(0.01, cLengthM * cWidthM);
+
+  const grammage = parseFloat(data.cardboard_grammage) || 350;
+  const totalWeightKg = Math.round(((totalSheets * sheetAreaM2 * grammage) / 1000) * 10) / 10;
+
+  // 1. Cardboard Cost
+  let cardboardCost = 0;
+  if (data.has_cardboard) {
+    const unitPrice = parseFloat(data.cardboard_unit_price) || 2020000;
+    if (unitPrice > 500000) {
+      // price per 1000 sheets
+      cardboardCost = Math.round((totalSheets / 1000) * unitPrice);
+    } else {
+      // price per kg
+      cardboardCost = Math.round(totalWeightKg * (unitPrice > 0 ? unitPrice : 68000));
+    }
+  }
+
+  // 2. Corrugated / Single Sheet Cost
+  let fluteCost = 0;
+  let laminationCost = 0;
+  if (data.has_sheet) {
+    const totalFluteAreaM2 = totalSheets * sheetAreaM2;
+    let flutePricePerM2 = 14500;
+    if (data.sheet_category?.includes('سه لایه')) flutePricePerM2 = 24000;
+    if (data.sheet_category?.includes('پنج لایه')) flutePricePerM2 = 42000;
+    if (parseFloat(data.sheet_price) > 0) flutePricePerM2 = parseFloat(data.sheet_price);
+
+    fluteCost = Math.round(totalFluteAreaM2 * flutePricePerM2);
+    laminationCost = Math.round(totalFluteAreaM2 * 5500);
+  }
+
+  // 3. Print & Plates Cost
+  let plateCost = 0;
+  let printCost = 0;
+  if (data.has_print) {
+    const colors = parseInt(data.print_colors_count) || 4;
+    if (data.zinc_status === 'زینک جدید') {
+      const plateUnitPrice = data.print_format?.includes('۴.۵') ? 160000 : 95000;
+      plateCost = colors * plateUnitPrice;
+    }
+    const printThousand = Math.ceil(totalSheets / 1000);
+    const ratePerThousand = colors <= 2 ? 350000 : (colors === 4 ? 650000 : 850000);
+    printCost = Math.max(1, printThousand) * ratePerThousand;
+    if (data.custom_color) printCost += 400000;
+  }
+
+  // 4. Varnish & Cellophane
+  let varnishCost = 0;
+  if (data.has_varnish) {
+    varnishCost = Math.round((totalSheets / 1000) * 180000);
+  }
+
+  let cellophaneCost = 0;
+  if (data.has_cellophane) {
+    let ratePerM2 = 4200;
+    const type = data.cellophane_type || '';
+    if (type.includes('براق')) ratePerM2 = 3800;
+    if (type.includes('مخملی')) ratePerM2 = 9500;
+    if (type.includes('طرح‌دار') || type.includes('طرح دار')) ratePerM2 = 8000;
+    cellophaneCost = Math.round(totalSheets * sheetAreaM2 * ratePerM2);
+  }
+
+  // 5. UV
+  let uvCost = 0;
+  if (data.has_uv) {
+    const shablonFee = data.uv_shablon_status === 'شابلون جدید' ? 350000 : 0;
+    const uvPassCost = Math.ceil(totalSheets / 1000) * 650000;
+    uvCost = shablonFee + uvPassCost;
+  }
+
+  // 6. Foil
+  let foilCost = 0;
+  if (data.has_foil) {
+    const fAreaCm2 = ((parseFloat(data.foil_length) || 200) * (parseFloat(data.foil_width) || 150)) / 100;
+    const clicheFee = Math.round(fAreaCm2 * 2500) + 400000;
+    const stampPass = Math.ceil(totalSheets / 1000) * 750000;
+    foilCost = clicheFee + stampPass;
+  }
+
+  // 7. Emboss
+  let embossCost = 0;
+  if (data.has_emboss) {
+    const clicheFee = data.emboss_cliche_status === 'کلیشه جدید' ? 450000 : 0;
+    const embossPass = Math.ceil(totalSheets / 1000) * 380000;
+    embossCost = clicheFee + embossPass;
+  }
+
+  // 8. Die
+  let bladeCost = 0;
+  if (data.has_blade) {
+    const mouldFee = data.blade_status === 'جدید' ? 1200000 : 0;
+    const diePassRate = data.blade_type?.includes('بوبست') ? 480000 : 420000;
+    const diePassCost = Math.ceil(totalSheets / 1000) * diePassRate;
+    bladeCost = mouldFee + diePassCost;
+  }
+
+  // 9. Window
+  let windowCost = 0;
+  if (data.has_window) {
+    windowCost = Math.round(qty * 450);
+  }
+
+  // 10. Glue
+  let glueCost = 0;
+  if (data.has_glue) {
+    const unitGlue = parseFloat(data.glue_price) > 0 ? parseFloat(data.glue_price) : 110;
+    glueCost = Math.round(qty * unitGlue);
+  }
+
+  // 11. Staple
+  let stapleCost = 0;
+  if (data.has_staple) {
+    stapleCost = Math.round(qty * (parseInt(data.staple_count) || 2) * 50);
+  }
+
+  const totalRawCost = cardboardCost + fluteCost + laminationCost + plateCost + printCost +
+                       varnishCost + cellophaneCost + uvCost + foilCost + embossCost +
+                       bladeCost + windowCost + glueCost + stapleCost;
+
+  const profitMarginPercent = parseFloat(data.profit_margin) || 20;
+  const marginFactor = 1 + (profitMarginPercent / 100);
+  const finalPrice = Math.round(totalRawCost * marginFactor);
+  const unitPrice = Math.round(finalPrice / qty);
+  const unitRawCost = Math.round(totalRawCost / qty);
+
+  return {
+    quantity: qty,
+    imposition: {
+      netSheets,
+      wasteSheets,
+      totalSheets,
+      upsPerSheet: ups,
+      totalWeightKg,
+      sheetAreaM2
+    },
+    costBreakdown: {
+      cardboardCost,
+      fluteCost,
+      laminationCost,
+      plateCost,
+      printCost,
+      varnishCost,
+      cellophaneCost,
+      uvCost,
+      foilCost,
+      embossCost,
+      bladeCost,
+      windowCost,
+      glueCost,
+      stapleCost
+    },
+    totalRawCost,
+    unitRawCost,
+    profitMarginPercent,
+    profitAmount: finalPrice - totalRawCost,
+    finalPrice,
+    unitPrice
+  };
+}
+
 export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialData }) {
+  const { role } = useAuth();
+
   const [formData, setFormData] = useState({
     title: initialData?.title || '',
     order_code: initialData?.order_code || String(Math.floor(1000 + Math.random() * 9000)),
@@ -123,7 +309,10 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
 
     // Design & General Notes
     design_file_status: initialData?.design_file_status || 'دریافت خط تیغ',
-    general_notes: initialData?.general_notes || 'کنترل دقیق روی خط تا و تیغ بوبست، لبه‌چسبانی با چسب گرم استاندارد'
+    general_notes: initialData?.general_notes || 'کنترل دقیق روی خط تا و تیغ بوبست، لبه‌چسبانی با چسب گرم استاندارد',
+
+    // Profit Margin
+    profit_margin: initialData?.profit_margin || 20
   });
 
   const [loading, setLoading] = useState(false);
@@ -135,6 +324,11 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
   const [archiveSearchTerm, setArchiveSearchTerm] = useState('');
   const [pastProjects, setPastProjects] = useState([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
+
+  // Live Instant Pricing Calculation
+  const liveCost = useMemo(() => {
+    return calculatePackagingLiveCost(formData);
+  }, [formData]);
 
   useEffect(() => {
     if (initialData) {
@@ -233,7 +427,8 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
     updateField('archive_code', newCode);
   };
 
-  const handleSubmit = async (e) => {
+  // 1. Submit as Production Project (خط تولید ۱۰ مرحله‌ای)
+  const handleSubmitProduction = async (e) => {
     if (e) e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -249,13 +444,21 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
 
     setLoading(true);
     try {
-      const res = await api.createProject({
+      const payload = {
         ...formData,
         box_type: `${formData.cardboard_type} - ${formData.sheet_category || ''}`,
-        box_structure: `${formData.blade_type} / ${formData.glue_type}`
-      });
-      showSuccessToast('اطلاعات پرونده سفارش ثبت و به گردش کار ۱۰ مرحله‌ای کارخانه ارسال شد.', 'ثبت موفق سفارش');
-      setSuccessMsg(`سفارش «${formData.title}» با کد آرشیو ${res.archiveCode || formData.archive_code} با موفقیت ثبت شد و وارد مرحله اول خط تولید شد.`);
+        box_structure: `${formData.blade_type} / ${formData.glue_type}`,
+        total_raw_cost: liveCost.totalRawCost,
+        unit_raw_cost: liveCost.unitRawCost,
+        final_price: liveCost.finalPrice,
+        unit_price: liveCost.unitPrice,
+        profit_amount: liveCost.profitAmount,
+        cost_breakdown_json: JSON.stringify(liveCost)
+      };
+
+      const res = await api.createProject(payload);
+      showSuccessToast('سفارش با برآورد مالی کامل ثبت و به خط تولید ۱۰ مرحله‌ای ارسال شد.', 'ثبت سفارش کارخانه');
+      setSuccessMsg(`سفارش «${formData.title}» با کد آرشیو ${res.archiveCode || formData.archive_code} ثبت و وارد مرحله تولید شد.`);
       setTimeout(() => {
         if (onOrderSaved) onOrderSaved(res);
       }, 1000);
@@ -266,11 +469,68 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
     }
   };
 
+  // 2. Submit as Commercial Lead / Quotation (استعلام بازرگانی و پیش‌فاکتور)
+  const handleSubmitAsLead = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!formData.title || !formData.title.trim()) {
+      setErrorMsg('لطفاً نام سفارش / جعبه را وارد فرمایید.');
+      return;
+    }
+    if (!formData.customer_name || !formData.customer_name.trim()) {
+      setErrorMsg('لطفاً نام مشتری را وارد فرمایید.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        title: formData.title,
+        customer_name: formData.customer_name,
+        customer_phone: formData.customer_phone,
+        quantity: formData.quantity,
+        main_category: formData.has_sheet ? 'لمینتی' : 'مقوایی',
+        cardboard_type: formData.cardboard_type,
+        grammage: formData.cardboard_grammage,
+        print_type: formData.print_type,
+        print_colors_count: formData.print_colors_count,
+        cellophane_type: formData.has_cellophane ? formData.cellophane_type : 'بدون سلفون',
+        has_uv: formData.has_uv,
+        has_foil: formData.has_foil,
+        has_emboss: formData.has_emboss,
+        estimated_unit_price: liveCost.unitPrice,
+        estimated_total_price: liveCost.finalPrice,
+        status: 'estimated',
+        notes: `برآورد بهای تمام شده: ${formatToman(liveCost.totalRawCost)} | حاشیه سود: ${liveCost.profitMarginPercent}٪`
+      };
+
+      await api.createMarketingLead(payload);
+      showSuccessToast('استعلام با برآورد قیمت در کارتابل بازرگانی ذخیره گردید.', 'ثبت پیش‌فاکتور');
+      setSuccessMsg(`استعلام «${formData.title}» با قیمت فی ${formatToman(liveCost.unitPrice)} در کارتابل بازرگانی ثبت شد.`);
+    } catch (err) {
+      setErrorMsg(err.message || 'خطا در ثبت استعلام');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredPastProjects = pastProjects.filter((p) => {
+    if (!archiveSearchTerm) return true;
+    const term = archiveSearchTerm.toLowerCase();
+    return (
+      (p.title && p.title.toLowerCase().includes(term)) ||
+      (p.customer_name && p.customer_name.toLowerCase().includes(term)) ||
+      (p.archive_code && p.archive_code.includes(term)) ||
+      (p.tracking_code && p.tracking_code.includes(term))
+    );
+  });
+
   return (
     <div className="w-full space-y-6">
       
       {/* Page Title & Breadcrumb Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-amber-300 shadow-inner">
             <Boxes className="w-8 h-8" />
@@ -278,14 +538,14 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
           <div>
             <div className="flex items-center gap-2.5">
               <h2 className="text-xl sm:text-2xl font-black text-white">
-                فرم جامع ثبت و اتوماسیون سفارشات کارتن و جعبه‌سازی
+                سامانه یکپارچه سفارش جدید و برآورد صنعتی قیمت
               </h2>
-              <span className="bg-amber-400 text-slate-900 text-xs font-black px-2.5 py-0.5 rounded-full">
-                مرحله ۱ - ثبت و استعلام
+              <span className="bg-emerald-500 text-white text-xs font-black px-3 py-1 rounded-full shadow-xs">
+                فرمولاسیون هوشمند بهای تمام‌شده و تولید
               </span>
             </div>
             <p className="text-sm text-slate-300 mt-1">
-              ماتریس کامل مشخصات فنی، متریال، ابعاد، تیراژ، چاپ، سلفون، طلاکوب، دایکات و تیغ کارتن‌سازی
+              ماتریس مشخصات فنی مقوا، چاپ، سلفون، طلاکوب، تیغ و دایکات همراه با محاسبه زنده قیمت و سود
             </p>
           </div>
         </div>
@@ -293,13 +553,13 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
         {/* Action Controls */}
         <div className="flex items-center gap-3 flex-wrap">
           {successMsg && (
-            <span className="text-emerald-300 bg-emerald-950/90 border border-emerald-500/50 px-4 py-2 rounded-xl text-sm font-bold animate-pulse">
+            <span className="text-emerald-300 bg-emerald-950/90 border border-emerald-500/50 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold animate-pulse">
               ✓ {successMsg}
             </span>
           )}
 
           {errorMsg && (
-            <span className="text-rose-200 bg-rose-950/90 border border-rose-500/50 px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-1.5 animate-shake">
+            <span className="text-rose-200 bg-rose-950/90 border border-rose-500/50 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 animate-shake">
               <AlertCircle className="w-4 h-4 text-rose-400" />
               <span>{errorMsg}</span>
             </span>
@@ -309,843 +569,821 @@ export default function IndustrialOrderForm({ onOrderSaved, onCancel, initialDat
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-bold transition-all border border-slate-700"
+              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs sm:text-sm font-bold transition-all border border-slate-700 cursor-pointer"
             >
-              بازگشت به کارتابل
+              انصراف و بازگشت
             </button>
           )}
 
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={handleSubmitAsLead}
             disabled={loading}
-            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-black shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 active:scale-95"
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+          >
+            <DollarSign className="w-4 h-4" />
+            <span>ثبت استعلام و پیش‌فاکتور</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSubmitProduction}
+            disabled={loading}
+            className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs sm:text-sm font-black shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>{loading ? 'در حال ذخیره...' : 'ذخیره و ثبت در سامانه'}</span>
+            <span>{loading ? 'در حال ثبت...' : 'ثبت سفارش و ارسال به خط تولید'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Form Content Container */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Main Content: 2-Column Responsive Layout (Main Form + Live Sticky Estimator) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
-        {/* Section 1: Base Order Information */}
-        <div className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-3">
-            <div className="flex items-center gap-2.5">
-              <FileText className="w-5 h-5 text-indigo-600" />
-              <h3 className="text-base font-black text-slate-800">مشخصات پایه سفارش و کارفرما</h3>
-            </div>
-            
-            {/* Search and Load from Archive Button */}
-            <button
-              type="button"
-              onClick={openArchivePicker}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-xl transition-all shadow-xs"
-            >
-              <Search className="w-4 h-4 text-amber-600" />
-              <span>فراخوانی مشخصات از سوابق و آرشیو محصولات</span>
-            </button>
-          </div>
-
-          {formData.old_archive_code && (
-            <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between text-xs text-amber-900">
-              <div className="flex items-center gap-2">
-                <Bookmark className="w-4 h-4 text-amber-600" />
-                <span>مشخصات فنی بر اساس کد آرشیو قبلی: <strong className="font-mono font-black">{formData.old_archive_code}</strong> بارگذاری شد.</span>
+        {/* Left/Main Column: Industrial Specifications (8 Cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          
+          {/* Section 1: Base Order Information */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-3">
+              <div className="flex items-center gap-2.5">
+                <FileText className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-black text-slate-800">۱. مشخصات پایه سفارش و کارفرما</h3>
               </div>
+              
+              {/* Search and Load from Archive Button */}
               <button
                 type="button"
-                onClick={() => updateField('old_archive_code', '')}
-                className="text-amber-700 hover:text-amber-900 text-xs font-bold"
+                onClick={openArchivePicker}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-xl transition-all shadow-xs cursor-pointer"
               >
-                حذف ارجاع
+                <Search className="w-4 h-4 text-amber-600" />
+                <span>فراخوانی از سوابق و آرشیو کارخانه</span>
               </button>
             </div>
-          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-5">
-            
-            {/* نام کار */}
-            <div className="sm:col-span-2 space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">نام کار و سفارش:</label>
-              <input
-                type="text"
-                value={formData.title}
-                onChange={(e) => updateField('title', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 rounded-xl px-3.5 py-2.5 font-black text-base text-slate-900 transition-all"
-                placeholder="مثال: جعبه دارویی شربت ۲۵۰ میل"
-                required
-              />
-            </div>
-
-            {/* نام کارفرما / مشتری */}
-            <div className="sm:col-span-2 space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">نام کارفرما / شرکت مشتری:</label>
-              <input
-                type="text"
-                value={formData.customer_name}
-                onChange={(e) => updateField('customer_name', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 rounded-xl px-3.5 py-2.5 font-bold text-sm text-slate-800 transition-all"
-                placeholder="نام مشتری..."
-                required
-              />
-            </div>
-
-            {/* شماره تماس مشتری */}
-            <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">تلفن مشتری:</label>
-              <input
-                type="text"
-                value={formData.customer_phone}
-                onChange={(e) => updateField('customer_phone', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-500 rounded-xl px-3.5 py-2.5 font-mono font-bold text-sm text-center text-slate-800"
-                placeholder="0912..."
-              />
-            </div>
-
-            {/* کد مشتری */}
-            <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">کد مشتری:</label>
-              <input
-                type="text"
-                value={formData.customer_code}
-                onChange={(e) => updateField('customer_code', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-500 rounded-xl px-3.5 py-2.5 font-mono font-bold text-sm text-center text-slate-800"
-              />
-            </div>
-
-            {/* کد آرشیو / استعلام */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label className="block text-sm font-bold text-slate-700">کد آرشیو / استعلام:</label>
+            {formData.old_archive_code && (
+              <div className="bg-amber-50 border border-amber-200 p-3 rounded-xl flex items-center justify-between text-xs text-amber-900">
+                <div className="flex items-center gap-2">
+                  <Bookmark className="w-4 h-4 text-amber-600" />
+                  <span>مشخصات فنی بر اساس کد آرشیو قبلی: <strong className="font-mono font-black">{formData.old_archive_code}</strong> بارگذاری شد.</span>
+                </div>
                 <button
                   type="button"
-                  onClick={handleGenerateNewArchiveCode}
-                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+                  onClick={() => updateField('old_archive_code', '')}
+                  className="text-amber-800 hover:text-rose-600"
                 >
-                  <RefreshCw className="w-3 h-3" /> جدید
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <input
-                type="text"
-                value={formData.archive_code}
-                onChange={(e) => updateField('archive_code', e.target.value)}
-                className="w-full bg-rose-600 text-white text-center font-mono font-black text-lg rounded-xl px-3.5 py-2 shadow-md shadow-rose-200"
-              />
-            </div>
+            )}
 
-            {/* کد سفارش */}
-            <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">کد سفارش‌گیرنده:</label>
-              <input
-                type="text"
-                value={formData.order_code}
-                onChange={(e) => updateField('order_code', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-500 rounded-xl px-3.5 py-2.5 font-mono font-bold text-sm text-center text-slate-800"
-              />
-            </div>
-
-            {/* تیراژ سفارش */}
-            <div className="sm:col-span-2 space-y-1.5">
-              <label className="block text-sm font-black text-indigo-900">تیراژ سفارش (تعداد جعبه):</label>
-              <input
-                type="number"
-                value={formData.quantity}
-                onChange={(e) => updateField('quantity', parseInt(e.target.value) || 0)}
-                className="w-full bg-indigo-50/50 border-2 border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-100 rounded-xl px-4 py-2.5 font-mono font-black text-xl text-indigo-950 text-center"
-              />
-            </div>
-
-            {/* تاریخ سفارش */}
-            <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">تاریخ سفارش:</label>
-              <input
-                type="text"
-                value={formData.order_date}
-                onChange={(e) => updateField('order_date', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm text-center"
-              />
-            </div>
-
-            {/* وضعیت چاپ اول */}
-            <div className="space-y-1.5 flex flex-col justify-end">
-              <label className="flex items-center gap-2.5 p-2.5 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer hover:bg-rose-100 transition-colors">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold text-slate-700">
+              
+              <div>
+                <label className="block mb-1 text-slate-900">نام سفارش / عنوان جعبه: *</label>
                 <input
-                  type="checkbox"
-                  checked={formData.is_first_print}
-                  onChange={(e) => updateField('is_first_print', e.target.checked)}
-                  className="w-5 h-5 accent-rose-600 rounded"
+                  type="text"
+                  value={formData.title}
+                  onChange={(e) => updateField('title', e.target.value)}
+                  placeholder="مثال: جعبه دارویی استامینوفن ۳۰ عددی"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs font-bold transition"
+                  required
                 />
-                <span className="text-sm font-black text-rose-800">سفارش چاپ اول است</span>
-              </label>
-            </div>
-
-          </div>
-        </div>
-
-        {/* Section 2: 4-Column Technical Matrix (مقوا، چاپ، سلفون، یووی) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          
-          {/* ================= 1. مقوا ================= */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
-            <div className="bg-slate-900 text-white p-4 font-black flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-amber-400" />
-                <span>۱. مشخصات مقوا</span>
               </div>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer bg-slate-800 px-2.5 py-1 rounded-lg">
-                <span>استفاده از مقوا</span>
+
+              <div>
+                <label className="block mb-1 text-slate-900">نام کارفرما / مشتری: *</label>
+                <input
+                  type="text"
+                  value={formData.customer_name}
+                  onChange={(e) => updateField('customer_name', e.target.value)}
+                  placeholder="مثال: داروسازی البرز دارو"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs font-bold transition"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1">شماره تماس مشتری:</label>
+                <input
+                  type="text"
+                  value={formData.customer_phone}
+                  onChange={(e) => updateField('customer_phone', e.target.value)}
+                  placeholder="0912..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-xs font-mono transition text-left"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1 text-indigo-900">تیراژ سفارش (عدد): *</label>
+                <input
+                  type="number"
+                  value={formData.quantity}
+                  onChange={(e) => updateField('quantity', Math.max(1, parseInt(e.target.value) || 1))}
+                  className="w-full px-3 py-2 bg-indigo-50/70 border border-indigo-200 rounded-xl focus:bg-white focus:border-indigo-500 text-xs font-mono font-black text-indigo-950 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1">کد سفارش سیستم:</label>
+                <input
+                  type="text"
+                  value={formData.order_code}
+                  onChange={(e) => updateField('order_code', e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block">کد آرشیو نقشه و قالب:</label>
+                  <button
+                    type="button"
+                    onClick={handleGenerateNewArchiveCode}
+                    className="text-[10px] text-indigo-600 hover:underline flex items-center gap-0.5"
+                  >
+                    <RefreshCw className="w-2.5 h-2.5" />
+                    کد جدید
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={formData.archive_code}
+                  onChange={(e) => updateField('archive_code', e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1">کد مشتری:</label>
+                <input
+                  type="text"
+                  value={formData.customer_code}
+                  onChange={(e) => updateField('customer_code', e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block mb-1">وضعیت نوبت چاپ:</label>
+                <select
+                  value={formData.is_first_print ? 'first' : 'repeat'}
+                  onChange={(e) => updateField('is_first_print', e.target.value === 'first')}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                >
+                  <option value="first">چاپ اول (طراحی و قالب جدید)</option>
+                  <option value="repeat">چاپ مجدد (سوابق و قالب موجود)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block mb-1">طراحی و عکاسی صنعتی:</label>
+                <select
+                  value={formData.photography}
+                  onChange={(e) => updateField('photography', e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                >
+                  <option value="طراحی توسط امیران">طراحی توسط آتلیه امیران</option>
+                  <option value="فایل آماده مشتری">فایل آماده و ارسالی مشتری</option>
+                  <option value="اصلاح و ادیت فرم">اصلاح و انطباق فنی فایل</option>
+                </select>
+              </div>
+
+            </div>
+          </div>
+
+          {/* Section 2: Cardboard Specifications */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <Layers className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-black text-slate-800">۲. مشخصات مقوا (Cardboard)</h3>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formData.has_cardboard}
                   onChange={(e) => updateField('has_cardboard', e.target.checked)}
-                  className="w-4 h-4 accent-amber-400"
+                  className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                 />
+                <span>شامل مقوا می‌باشد</span>
               </label>
             </div>
 
-            <div className="p-5 space-y-4 text-sm flex-1">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-600">نوع مقوا:</label>
-                <select
-                  value={formData.cardboard_type}
-                  onChange={(e) => updateField('cardboard_type', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2.5 font-bold text-sm bg-slate-50 focus:bg-white"
-                >
-                  <option value="ایندربرد (FBB)">ایندربرد (FBB)</option>
-                  <option value="پشت طوسی (Duplex)">پشت طوسی (Duplex)</option>
-                  <option value="کرافت بهداشتی فودگرید">کرافت بهداشتی فودگرید</option>
-                  <option value="پشت سفید">پشت سفید</option>
-                  <option value="گلاسه">گلاسه</option>
-                </select>
-              </div>
+            {formData.has_cardboard && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold text-slate-700">
+                
+                <div>
+                  <label className="block mb-1">نوع مقوا:</label>
+                  <select
+                    value={formData.cardboard_type}
+                    onChange={(e) => updateField('cardboard_type', e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="ایندربرد (FBB)">ایندربرد بهداشتی (FBB)</option>
+                    <option value="پشت طوسی (Duplex)">پشت طوسی (Duplex)</option>
+                    <option value="پشت سفید">پشت سفید (White Back)</option>
+                    <option value="گلاسه">گلاسه (Art Paper)</option>
+                    <option value="کرافت">کرافت طبیعی</option>
+                    <option value="فابریانو">فابریانو و بافت‌دار</option>
+                  </select>
+                </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">طول مقوا (mm):</label>
+                <div>
+                  <label className="block mb-1">گراماژ مقوا (گرم):</label>
+                  <input
+                    type="number"
+                    value={formData.cardboard_grammage}
+                    onChange={(e) => updateField('cardboard_grammage', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+                    placeholder="300"
+                  />
+                </div>
+
+                <div>
+                  <label className="block mb-1">قیمت پایه مقوا (تومان/کیلو یا بند):</label>
+                  <input
+                    type="number"
+                    value={formData.cardboard_unit_price}
+                    onChange={(e) => updateField('cardboard_unit_price', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-indigo-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block mb-1">طول شیت مقوا (میلی‌متر):</label>
                   <input
                     type="number"
                     value={formData.cardboard_length}
-                    onChange={(e) => updateField('cardboard_length', parseFloat(e.target.value) || 0)}
-                    className="w-full border border-amber-200 bg-amber-50 rounded-xl p-2.5 font-mono font-black text-center text-sm"
+                    onChange={(e) => updateField('cardboard_length', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">عرض مقوا (mm):</label>
+
+                <div>
+                  <label className="block mb-1">عرض شیت مقوا (میلی‌متر):</label>
                   <input
                     type="number"
                     value={formData.cardboard_width}
-                    onChange={(e) => updateField('cardboard_width', parseFloat(e.target.value) || 0)}
-                    className="w-full border border-purple-200 bg-purple-50 rounded-xl p-2.5 font-mono font-black text-center text-sm"
+                    onChange={(e) => updateField('cardboard_width', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
                   />
                 </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-600">گرماژ مقوا (گرم):</label>
-                <input
-                  type="number"
-                  value={formData.cardboard_grammage}
-                  onChange={(e) => updateField('cardboard_grammage', parseFloat(e.target.value) || 0)}
-                  className="w-full border border-slate-300 rounded-xl p-2.5 font-mono font-bold text-center text-sm bg-slate-50"
-                />
-              </div>
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <span className="text-[11px] text-slate-500 font-bold">وزن برآورد شده مقوا:</span>
+                  <span className="text-xs font-black text-indigo-950 font-mono">
+                    {liveCost.imposition.totalWeightKg.toLocaleString('fa-IR')} کیلوگرم
+                  </span>
+                </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                <label className="text-xs font-black text-emerald-800">فی هر بند / کیلو (ریال/تومان):</label>
-                <input
-                  type="number"
-                  value={formData.cardboard_unit_price}
-                  onChange={(e) => updateField('cardboard_unit_price', parseFloat(e.target.value) || 0)}
-                  className="w-full border-2 border-emerald-300 bg-emerald-50 rounded-xl p-2.5 font-mono font-black text-center text-sm text-emerald-900"
-                />
               </div>
-            </div>
+            )}
           </div>
 
-          {/* ================= 2. چاپ ================= */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
-            <div className="bg-slate-900 text-white p-4 font-black flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Printer className="w-5 h-5 text-cyan-400" />
-                <span>۲. چاپ و لیتوگرافی</span>
+          {/* Section 3: Printing & Lithography Specifications */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <Printer className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-black text-slate-800">۳. چاپ افست و لیتوگرافی (Printing)</h3>
               </div>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer bg-slate-800 px-2.5 py-1 rounded-lg">
-                <span>چاپ</span>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formData.has_print}
                   onChange={(e) => updateField('has_print', e.target.checked)}
-                  className="w-4 h-4 accent-cyan-400"
+                  className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                 />
+                <span>شامل چاپ می‌باشد</span>
               </label>
             </div>
 
-            <div className="p-5 space-y-4 text-sm flex-1">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">وضعیت زینک:</label>
+            {formData.has_print && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold text-slate-700">
+                
+                <div>
+                  <label className="block mb-1">نوع چاپ:</label>
+                  <select
+                    value={formData.print_type}
+                    onChange={(e) => updateField('print_type', e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="افست">افست استاندارد (Sheet-Fed Offset)</option>
+                    <option value="افست UV">افست یووی متالایز</option>
+                    <option value="دیجیتال">چاپ دیجیتال صنعتی</option>
+                    <option value="فلکسو">فلکسوگرافی کارتن</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block mb-1">تعداد رنگ چاپ:</label>
+                  <select
+                    value={formData.print_colors_count}
+                    onChange={(e) => updateField('print_colors_count', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
+                  >
+                    <option value={1}>تک رنگ (1 Color)</option>
+                    <option value={2}>دو رنگ (2 Colors)</option>
+                    <option value={4}>چهار رنگ اصلی (CMYK)</option>
+                    <option value={5}>پنج رنگ (+ ساختگی/پنتون)</option>
+                    <option value={6}>شش رنگ تخصصی</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block mb-1">وضعیت زینک و پلیت:</label>
                   <select
                     value={formData.zinc_status}
                     onChange={(e) => updateField('zinc_status', e.target.value)}
-                    className="w-full border border-slate-300 rounded-xl p-2 font-bold text-xs bg-slate-50"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
                   >
-                    <option value="زینک جدید">زینک جدید</option>
-                    <option value="زینک موجود">زینک موجود</option>
+                    <option value="زینک جدید">زینک جدید (نیازمند پلیت نو)</option>
+                    <option value="زینک موجود">زینک موجود در آرشیو لیتوگرافی</option>
                   </select>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">تعداد رنگ:</label>
-                  <select
-                    value={formData.print_colors_count}
-                    onChange={(e) => updateField('print_colors_count', parseInt(e.target.value))}
-                    className="w-full border border-slate-300 rounded-xl p-2 font-bold text-xs bg-slate-50 text-center"
-                  >
-                    <option value="1">۱ رنگ</option>
-                    <option value="2">۲ رنگ</option>
-                    <option value="4">۴ رنگ CMYK</option>
-                    <option value="5">۵ رنگ (با پنتون)</option>
-                    <option value="6">۶ رنگ</option>
-                  </select>
-                </div>
-              </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-600">دستگاه چاپ و فرمت:</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={formData.print_type}
-                    onChange={(e) => updateField('print_type', e.target.value)}
-                    className="border border-slate-300 rounded-xl p-2 text-center text-xs font-bold"
-                    placeholder="نوع چاپ"
-                  />
-                  <input
-                    type="text"
-                    value={formData.print_format}
-                    onChange={(e) => updateField('print_format', e.target.value)}
-                    className="border border-slate-300 rounded-xl p-2 text-center text-xs"
-                    placeholder="فرمت شیت"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">طول شیت چاپ:</label>
+                <div>
+                  <label className="block mb-1">تعداد جعبه در هر شیت (Ups):</label>
                   <input
                     type="number"
-                    value={formData.print_length}
-                    onChange={(e) => updateField('print_length', parseFloat(e.target.value) || 0)}
-                    className="w-full border border-amber-200 bg-amber-50 rounded-xl p-2 font-mono font-bold text-center text-xs"
+                    value={formData.boxes_per_sheet}
+                    onChange={(e) => updateField('boxes_per_sheet', Math.max(1, Number(e.target.value)))}
+                    className="w-full px-3 py-2 bg-indigo-50/70 border border-indigo-200 rounded-xl text-xs font-mono font-black text-indigo-950"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600">عرض شیت چاپ:</label>
+
+                <div>
+                  <label className="block mb-1">درصد باطله و دورریز (%):</label>
                   <input
                     type="number"
-                    value={formData.print_width}
-                    onChange={(e) => updateField('print_width', parseFloat(e.target.value) || 0)}
-                    className="w-full border border-purple-200 bg-purple-50 rounded-xl p-2 font-mono font-bold text-center text-xs"
+                    value={formData.print_waste}
+                    onChange={(e) => updateField('print_waste', Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
                   />
                 </div>
-              </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                <label className="text-xs font-black text-indigo-900">تعداد جعبه در هر شیت فرم:</label>
-                <input
-                  type="number"
-                  value={formData.boxes_per_sheet}
-                  onChange={(e) => updateField('boxes_per_sheet', parseInt(e.target.value) || 1)}
-                  className="w-full border-2 border-indigo-300 bg-indigo-50 rounded-xl p-2 font-mono font-black text-center text-sm text-indigo-900"
-                />
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <span className="text-[11px] text-slate-500 font-bold">کل شیت چاپی مورد نیاز:</span>
+                  <span className="text-xs font-black text-indigo-950 font-mono">
+                    {liveCost.imposition.totalSheets.toLocaleString('fa-IR')} برگ ({liveCost.imposition.netSheets} خالص + {liveCost.imposition.wasteSheets} باطله)
+                  </span>
+                </div>
+
               </div>
-            </div>
+            )}
           </div>
 
-          {/* ================= 3. سلفون و ورنی ================= */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
-            <div className="bg-slate-900 text-white p-4 font-black flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-indigo-400" />
-                <span>۳. پوشش، سلفون و ورنی</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold">
-                <label className="flex items-center gap-1 cursor-pointer bg-slate-800 px-2 py-1 rounded">
-                  <span>ورنی</span>
-                  <input
-                    type="checkbox"
-                    checked={formData.has_varnish}
-                    onChange={(e) => updateField('has_varnish', e.target.checked)}
-                    className="w-3.5 h-3.5 accent-indigo-400"
-                  />
-                </label>
-                <label className="flex items-center gap-1 cursor-pointer bg-slate-800 px-2 py-1 rounded">
-                  <span>سلفون</span>
+          {/* Section 4: Finishing, Cellophane, UV & Foil */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+              <Sparkles className="w-5 h-5 text-indigo-600" />
+              <h3 className="text-base font-black text-slate-800">۴. خدمات تکمیلی، روکش، یووی و طلاکوب</h3>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs font-bold text-slate-700">
+              
+              {/* Cellophane */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={formData.has_cellophane}
                     onChange={(e) => updateField('has_cellophane', e.target.checked)}
-                    className="w-3.5 h-3.5 accent-indigo-400"
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
                   />
+                  <span className="font-black text-slate-800">سلفون</span>
                 </label>
+                {formData.has_cellophane && (
+                  <select
+                    value={formData.cellophane_type}
+                    onChange={(e) => updateField('cellophane_type', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                  >
+                    <option value="سلفون حرارتی مات">حرارتی مات</option>
+                    <option value="سلفون حرارتی براق">حرارتی براق</option>
+                    <option value="واتربیس براق">واتربیس براق</option>
+                    <option value="سلفون مخملی">مخملی (Soft Touch)</option>
+                    <option value="طرح دار">طرح‌دار / هولوگرام</option>
+                  </select>
+                )}
               </div>
-            </div>
 
-            <div className="p-5 space-y-2 text-sm flex-1">
-              <label className="text-xs font-bold text-slate-600 block mb-2">نوع سلفون و پوشش محافظتی:</label>
-              {[
-                'سلفون حرارتی مات',
-                'سلفون حرارتی براق',
-                'واتربیس مات',
-                'واتربیس براق',
-                'سلفون مخملی Soft-Touch',
-                'سلفون متالایز / طرح‌دار'
-              ].map((type, idx) => (
-                <label
-                  key={idx}
-                  className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    formData.cellophane_type === type
-                      ? 'bg-indigo-50 border-indigo-400 text-indigo-950 font-black shadow-xs'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-medium'
-                  }`}
-                >
-                  <span className="text-xs sm:text-sm">{type}</span>
+              {/* Spot UV */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
-                    type="radio"
-                    name="cellophane_option"
-                    checked={formData.cellophane_type === type}
-                    onChange={() => updateField('cellophane_type', type)}
-                    className="w-4 h-4 accent-indigo-600"
+                    type="checkbox"
+                    checked={formData.has_uv}
+                    onChange={(e) => updateField('has_uv', e.target.checked)}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
                   />
+                  <span className="font-black text-slate-800">یووی موضعی (Spot UV)</span>
                 </label>
-              ))}
-            </div>
-          </div>
-
-          {/* ================= 4. یووی UV ================= */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
-            <div className="bg-slate-900 text-white p-4 font-black flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <Bookmark className="w-5 h-5 text-amber-400" />
-                <span>۴. یووی (UV) و ورنی</span>
-              </div>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer bg-slate-800 px-2.5 py-1 rounded-lg">
-                <span>یووی</span>
-                <input
-                  type="checkbox"
-                  checked={formData.has_uv}
-                  onChange={(e) => updateField('has_uv', e.target.checked)}
-                  className="w-4 h-4 accent-amber-400"
-                />
-              </label>
-            </div>
-
-            <div className="p-5 space-y-3 text-sm flex-1">
-              <div className="space-y-1 mb-2">
-                <label className="text-xs font-bold text-slate-600">وضعیت شابلون / سیلندر:</label>
-                <select
-                  value={formData.uv_shablon_status}
-                  onChange={(e) => updateField('uv_shablon_status', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2 font-bold text-xs bg-slate-50"
-                >
-                  <option value="شابلون موجود">شابلون موجود</option>
-                  <option value="شابلون جدید">شابلون جدید</option>
-                </select>
+                {formData.has_uv && (
+                  <select
+                    value={formData.uv_shablon_status}
+                    onChange={(e) => updateField('uv_shablon_status', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                  >
+                    <option value="شابلون جدید">شابلون جدید</option>
+                    <option value="شابلون موجود">شابلون موجود</option>
+                  </select>
+                )}
               </div>
 
-              <label className="text-xs font-bold text-slate-600 block mb-1">نوع تکنیک یووی:</label>
-              {['موضعی براق', 'شنی', 'اکلیلی', 'سیلندری کامل', 'هیبریدی مات و براق'].map((uType, idx) => (
-                <label
-                  key={idx}
-                  className={`flex items-center justify-between p-2.5 rounded-xl border cursor-pointer transition-all ${
-                    formData.uv_type === uType
-                      ? 'bg-amber-50 border-amber-400 text-amber-950 font-black shadow-xs'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-medium'
-                  }`}
-                >
-                  <span className="text-xs sm:text-sm">{uType}</span>
+              {/* Foil Stamping */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
-                    type="radio"
-                    name="uv_option"
-                    checked={formData.uv_type === uType}
-                    onChange={() => updateField('uv_type', uType)}
-                    className="w-4 h-4 accent-amber-600"
+                    type="checkbox"
+                    checked={formData.has_foil}
+                    onChange={(e) => updateField('has_foil', e.target.checked)}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
                   />
+                  <span className="font-black text-slate-800">طلاکوب / فویل</span>
                 </label>
-              ))}
-            </div>
-          </div>
+                {formData.has_foil && (
+                  <select
+                    value={formData.foil_type}
+                    onChange={(e) => updateField('foil_type', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                  >
+                    <option value="طلاکوب">طلاکوب طلایی</option>
+                    <option value="نقره‌کوب">نقره‌کوب</option>
+                    <option value="هولوگرام">فویل هولوگرام</option>
+                    <option value="مسی / رزگلد">رزگلد / مسی</option>
+                  </select>
+                )}
+              </div>
 
-        </div>
-
-        {/* Section 3: 4-Column Technical Matrix Row 2 (طلاکوب، برجسته، قالب/تیغ، چسب) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          
-          {/* طلاکوب و فویل */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <span className="font-black text-sm text-slate-800">فویل / طلاکوب</span>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                <span>فعال</span>
-                <input
-                  type="checkbox"
-                  checked={formData.has_foil}
-                  onChange={(e) => updateField('has_foil', e.target.checked)}
-                  className="w-4 h-4 accent-amber-500"
-                />
-              </label>
-            </div>
-
-            <div className="space-y-2">
-              {['طلاکوب', 'نقره‌کوب', 'هولوگرام امنیتی', 'رنگی متالیک'].map((f, idx) => (
-                <label key={idx} className="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                  <span>{f}</span>
+              {/* Emboss */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
-                    type="radio"
-                    name="foil_opt"
-                    checked={formData.foil_type === f}
-                    onChange={() => updateField('foil_type', f)}
-                    className="accent-amber-500"
+                    type="checkbox"
+                    checked={formData.has_emboss}
+                    onChange={(e) => updateField('has_emboss', e.target.checked)}
+                    className="rounded text-indigo-600 focus:ring-indigo-500"
                   />
+                  <span className="font-black text-slate-800">برجسته‌کاری (Emboss)</span>
                 </label>
-              ))}
-
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t">
-                <input
-                  type="number"
-                  placeholder="طول کلیشه (mm)"
-                  value={formData.foil_length}
-                  onChange={(e) => updateField('foil_length', parseFloat(e.target.value) || 0)}
-                  className="border border-amber-200 bg-amber-50 rounded-xl p-2 text-center text-xs font-mono font-bold"
-                />
-                <input
-                  type="number"
-                  placeholder="عرض کلیشه (mm)"
-                  value={formData.foil_width}
-                  onChange={(e) => updateField('foil_width', parseFloat(e.target.value) || 0)}
-                  className="border border-purple-200 bg-purple-50 rounded-xl p-2 text-center text-xs font-mono font-bold"
-                />
+                {formData.has_emboss && (
+                  <select
+                    value={formData.emboss_cliche_status}
+                    onChange={(e) => updateField('emboss_cliche_status', e.target.value)}
+                    className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px]"
+                  >
+                    <option value="کلیشه جدید">کلیشه جدید</option>
+                    <option value="کلیشه موجود">کلیشه موجود</option>
+                  </select>
+                )}
               </div>
+
             </div>
           </div>
 
-          {/* برجسته‌سازی و امباس */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <span className="font-black text-sm text-slate-800">برجسته (Embossing)</span>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                <span>فعال</span>
-                <input
-                  type="checkbox"
-                  checked={formData.has_emboss}
-                  onChange={(e) => updateField('has_emboss', e.target.checked)}
-                  className="w-4 h-4 accent-indigo-500"
-                />
-              </label>
-            </div>
-
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600">وضعیت کلیشه برجسته:</label>
-                <select
-                  value={formData.emboss_cliche_status}
-                  onChange={(e) => updateField('emboss_cliche_status', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold bg-slate-50"
-                >
-                  <option value="کلیشه جدید">کلیشه جدید</option>
-                  <option value="کلیشه موجود">کلیشه موجود</option>
-                </select>
+          {/* Section 5: Corrugated Sheet, Flute & Lamination */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <Boxes className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-black text-slate-800">۵. سینگل فلوت، کارتن و لمینت (Corrugated Flute)</h3>
               </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600">نوع برجستگی و خط بریل:</label>
-                <input
-                  type="text"
-                  value={formData.emboss_type}
-                  onChange={(e) => updateField('emboss_type', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2 text-center text-xs font-bold"
-                  placeholder="مثال: لوگو + خط بریل دارویی"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* قالب، تیغ و دایکات */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <span className="font-black text-sm text-slate-800">قالب، تیغ و دایکات</span>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                <span>فعال</span>
-                <input
-                  type="checkbox"
-                  checked={formData.has_blade}
-                  onChange={(e) => updateField('has_blade', e.target.checked)}
-                  className="w-4 h-4 accent-rose-500"
-                />
-              </label>
-            </div>
-
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600">وضعیت قالب تیغ:</label>
-                <select
-                  value={formData.blade_status}
-                  onChange={(e) => updateField('blade_status', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold bg-slate-50"
-                >
-                  <option value="قالب جدید لیزری">قالب جدید لیزری</option>
-                  <option value="قالب موجود در آرشیو">قالب موجود در آرشیو</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600">دستگاه دایکات کارخانه:</label>
-                <select
-                  value={formData.blade_type}
-                  onChange={(e) => updateField('blade_type', e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl p-2 text-xs font-bold bg-slate-50"
-                >
-                  <option value="دایکات بوبست اتوماتیک">دایکات بوبست اتوماتیک</option>
-                  <option value="لترپرس">لترپرس</option>
-                  <option value="دایکات فکی">دایکات فکی</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* چسب و جعبه‌چسبانی */}
-          <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <span className="font-black text-sm text-slate-800">چسب / لب‌چسب / لاک‌باتم</span>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                <span>فعال</span>
-                <input
-                  type="checkbox"
-                  checked={formData.has_glue}
-                  onChange={(e) => updateField('has_glue', e.target.checked)}
-                  className="w-4 h-4 accent-indigo-500"
-                />
-              </label>
-            </div>
-
-            <div className="space-y-2">
-              {['لب‌چسب ساده لمینتی', 'لاک‌باتم ۶ نقطه اتوماتیک', 'چسب دوطرفه', 'منگنه کارتن'].map((g, idx) => (
-                <label key={idx} className="flex items-center justify-between p-2 rounded-lg border border-slate-100 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                  <span>{g}</span>
-                  <input
-                    type="radio"
-                    name="glue_opt"
-                    checked={formData.glue_type === g}
-                    onChange={() => updateField('glue_type', g)}
-                    className="accent-indigo-600"
-                  />
-                </label>
-              ))}
-
-              <div className="flex items-center justify-between border-t pt-2">
-                <span className="text-xs font-bold text-slate-600">فی چسب هر عدد:</span>
-                <input
-                  type="number"
-                  value={formData.glue_price}
-                  onChange={(e) => updateField('glue_price', parseFloat(e.target.value) || 0)}
-                  className="border border-slate-300 rounded-xl p-2 text-center font-mono w-24 font-bold text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Section 4: ورق، سینگل و یادداشت‌های فنی کارگاهی */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          
-          {/* ورق سینگل کارتن */}
-          <div className="md:col-span-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b pb-3">
-              <span className="font-black text-sm text-slate-800">سینگل / ورق کارتن لمینت</span>
-              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                <span>فعال</span>
+              <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={formData.has_sheet}
                   onChange={(e) => updateField('has_sheet', e.target.checked)}
-                  className="w-4 h-4 accent-amber-500"
+                  className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
                 />
+                <span>جعبه لمینتی یا کارتن ۳/۵ لایه</span>
               </label>
             </div>
 
-            <div className="space-y-2">
-              {['سینگل E فلوت', 'سینگل B فلوت', 'سینگل C فلوت', 'ورق ۳ لایه', 'ورق ۵ لایه'].map((sh, idx) => (
-                <label key={idx} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer">
-                  <span>{sh}</span>
-                  <input
-                    type="radio"
-                    name="sheet_category_opt"
-                    checked={formData.sheet_category === sh}
-                    onChange={() => updateField('sheet_category', sh)}
-                    className="accent-indigo-600"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* توضیحات فنی خط تولید */}
-          <div className="md:col-span-8 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
-            <span className="font-black text-sm text-slate-800 block border-b pb-3">
-              توضیحات و دستورالعمل‌های فنی سالن تولید، لیتوگرافی و کنترل کیفیت:
-            </span>
-            <textarea
-              rows="5"
-              value={formData.general_notes}
-              onChange={(e) => updateField('general_notes', e.target.value)}
-              placeholder="دستور کار ویژه، نحوه بسته‌بندی در کارتن مادر، نکات حساس روی انطباق رنگ و خط تا..."
-              className="w-full border border-slate-300 rounded-xl p-4 text-sm font-medium bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-200 focus:border-indigo-500 leading-relaxed"
-            ></textarea>
-          </div>
-
-        </div>
-
-        {/* Section 5: Bottom Action Submit Bar */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 rounded-2xl border border-slate-800 shadow-xl flex flex-wrap items-center justify-between gap-4 text-white">
-          <div className="text-sm text-slate-300 flex items-center gap-3">
-            <span>کد آرشیو: <strong className="text-amber-400 font-mono text-base font-black">{formData.archive_code}</strong></span>
-            <span className="text-slate-600">|</span>
-            <span>مشتری: <strong className="text-white font-bold">{formData.customer_name}</strong></span>
-            <span className="text-slate-600">|</span>
-            <span>تیراژ: <strong className="text-cyan-400 font-mono font-black">{formData.quantity} عدد</strong></span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {onCancel && (
-              <button
-                type="button"
-                onClick={onCancel}
-                className="px-5 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-bold transition-all border border-slate-700"
-              >
-                انصراف و بازگشت
-              </button>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-base font-black shadow-lg shadow-indigo-600/40 flex items-center gap-2.5 active:scale-95 transition-all"
-            >
-              <CheckCircle2 className="w-5 h-5" />
-              <span>{loading ? 'در حال پردازش...' : 'تایید نهایی و ورود به خط تولید ۱۰ مرحله‌ای'}</span>
-            </button>
-          </div>
-        </div>
-
-      </form>
-
-      {/* Archive Picker Modal */}
-      {showArchivePicker && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl w-full max-w-4xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
-                  <Search className="w-5 h-5" />
-                </div>
+            {formData.has_sheet && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold text-slate-700">
                 <div>
-                  <h3 className="text-base font-bold text-white">انتخاب و فراخوانی از آرشیو محصولات و سفارشات قبلی</h3>
-                  <p className="text-xs text-slate-400">با انتخاب هر سفارش، ماتریس کامل متریال و مشخصات چاپ در این فرم بارگذاری می‌شود.</p>
+                  <label className="block mb-1">دسته ورق و فلوت:</label>
+                  <select
+                    value={formData.sheet_category}
+                    onChange={(e) => updateField('sheet_category', e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="سینگل E فلوت">سینگل فلوت E (ریز)</option>
+                    <option value="سینگل B فلوت">سینگل فلوت B (متوسط)</option>
+                    <option value="سینگل C فلوت">سینگل فلوت C (درشت)</option>
+                    <option value="ورق سه لایه">کارتن ۳ لایه (ای یا بی)</option>
+                    <option value="ورق پنج لایه">کارتن ۵ لایه صادراتی</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block mb-1">نوع چسب / لبه‌چسبانی:</label>
+                  <select
+                    value={formData.glue_type}
+                    onChange={(e) => updateField('glue_type', e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="لمینتی">چسب لمینتی گرم / سرد</option>
+                    <option value="لب چسب ماشینی">لب‌چسب ماشینی اتوماتیک</option>
+                    <option value="ته قفلی">ته‌قفلی اتوماتیک (Crash Lock)</option>
+                    <option value="دستی">چسب دستی تخصصی</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block mb-1">نوع قالب و تیغ دایکات:</label>
+                  <select
+                    value={formData.blade_type}
+                    onChange={(e) => updateField('blade_type', e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="دایکات بوبست">دایکات بوبست (Bobst Autoplaten)</option>
+                    <option value="لترپرس">لترپرس فلت‌بد</option>
+                    <option value="فکی">دایکات فکی</option>
+                    <option value="روتاری">دایکات روتاری کارتن</option>
+                  </select>
                 </div>
               </div>
+            )}
+          </div>
+
+          {/* Section 6: Notes & Instructions */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+            <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
+              <span>۶. توضیحات فنی و دستورالعمل اجرایی سالن تولید</span>
+            </h3>
+            <textarea
+              value={formData.general_notes}
+              onChange={(e) => updateField('general_notes', e.target.value)}
+              rows={3}
+              placeholder="نکات حیاتی مربوط به خط تا، جهت خواب مقوا، نوع بسته‌بندی نهایی..."
+              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold focus:bg-white focus:border-indigo-500 transition"
+            />
+          </div>
+
+        </div>
+
+        {/* Right/Side Column: Live Sticky Cost Estimator & Profit Calculator (4 Cols) */}
+        <div className="lg:col-span-4 sticky top-20 space-y-5">
+          
+          <div className="bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 shadow-2xl border border-indigo-500/30 space-y-5">
+            
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center font-bold">
+                  <Calculator className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white">برآورد زنده بهای تمام‌شده</h3>
+                  <span className="text-[11px] text-indigo-200 font-bold">محاسبه در لحظه با فرمول صنعتی</span>
+                </div>
+              </div>
+              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse">
+                Live 60fps
+              </span>
+            </div>
+
+            {/* Imposition Summary */}
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 space-y-2 text-xs">
+              <div className="flex justify-between items-center text-slate-300">
+                <span>تیراژ کل سفارش:</span>
+                <span className="font-mono font-black text-amber-300">{liveCost.quantity.toLocaleString('fa-IR')} عدد</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-300">
+                <span>تعداد در شیت (Ups):</span>
+                <span className="font-mono font-bold text-white">{liveCost.imposition.upsPerSheet} عدد</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-300">
+                <span>کل شیت مقوا / ورق:</span>
+                <span className="font-mono font-bold text-white">{liveCost.imposition.totalSheets.toLocaleString('fa-IR')} برگ</span>
+              </div>
+              <div className="flex justify-between items-center text-slate-300">
+                <span>وزن کل مقوا:</span>
+                <span className="font-mono font-bold text-cyan-300">{liveCost.imposition.totalWeightKg.toLocaleString('fa-IR')} کیلوگرم</span>
+              </div>
+            </div>
+
+            {/* Detailed Cost Breakdown */}
+            <div className="space-y-2 text-xs border-b border-white/10 pb-4">
+              <div className="text-[11px] font-black text-indigo-300 mb-1 flex items-center justify-between">
+                <span>تفکیک هزینه‌های مستقیم ساخت:</span>
+              </div>
+
+              {liveCost.costBreakdown.cardboardCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>هزینه مقوا:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.cardboardCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.fluteCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>سینگل و لمینت:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.fluteCost + liveCost.costBreakdown.laminationCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.plateCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>زینک و لیتوگرافی:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.plateCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.printCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>اجرت چاپ افست:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.printCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.cellophaneCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>سلفون / پوشش:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.cellophaneCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.uvCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>یووی موضعی و شابلون:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.uvCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.foilCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>طلاکوب و کلیشه:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.foilCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.embossCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>برجسته‌کاری:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.embossCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.bladeCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>قالب و تیغ دایکات:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.bladeCost)}</span>
+                </div>
+              )}
+
+              {liveCost.costBreakdown.glueCost > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>چسب و لبه‌چسبانی:</span>
+                  <span className="font-mono">{formatToman(liveCost.costBreakdown.glueCost)}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Total Raw Cost */}
+            <div className="bg-white/5 p-3 rounded-2xl flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-300">مجموع بهای تمام‌شده تولید:</span>
+              <span className="font-mono font-black text-rose-300 text-sm">
+                {formatToman(liveCost.totalRawCost)}
+              </span>
+            </div>
+
+            {/* Profit Margin Slider & Control */}
+            <div className="space-y-2 bg-indigo-900/40 p-3.5 rounded-2xl border border-indigo-400/20">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-indigo-200 flex items-center gap-1.5">
+                  <Percent className="w-3.5 h-3.5 text-amber-400" />
+                  <span>حاشیه سود کارخانه:</span>
+                </span>
+                <span className="font-mono font-black text-amber-400 text-sm">
+                  {formData.profit_margin}٪ ({formatToman(liveCost.profitAmount)})
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="60"
+                step="1"
+                value={formData.profit_margin}
+                onChange={(e) => updateField('profit_margin', Number(e.target.value))}
+                className="w-full accent-amber-400 cursor-pointer h-2 bg-slate-700 rounded-lg"
+              />
+            </div>
+
+            {/* Final Quote & Unit Price Display */}
+            <div className="bg-gradient-to-r from-emerald-600 to-teal-600 p-4 rounded-2xl shadow-lg space-y-1.5 text-white">
+              <div className="flex items-center justify-between text-xs opacity-90">
+                <span>قیمت فروش هر عدد جعبه (فی):</span>
+                <span className="font-mono font-black text-sm bg-black/20 px-2 py-0.5 rounded-lg">
+                  {formatToman(liveCost.unitPrice)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-sm font-black border-t border-white/20 pt-2">
+                <span>مبلغ کل پیش‌فاکتور / فروش:</span>
+                <span className="font-mono text-base text-yellow-200">
+                  {formatToman(liveCost.finalPrice)}
+                </span>
+              </div>
+            </div>
+
+            {/* Fast Action Buttons */}
+            <div className="space-y-2 pt-2">
               <button
                 type="button"
+                onClick={handleSubmitProduction}
+                disabled={loading}
+                className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-98"
+              >
+                <Save className="w-4 h-4" />
+                <span>ثبت سفارش و ارسال به خط تولید (۱۰ مرحله)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSubmitAsLead}
+                disabled={loading}
+                className="w-full py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <DollarSign className="w-4 h-4 text-amber-300" />
+                <span>ثبت به عنوان استعلام و پیش‌فاکتور</span>
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+      {/* Archive Modal for Past Projects */}
+      {showArchivePicker && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Bookmark className="w-5 h-5 text-indigo-600" />
+                <h3 className="font-black text-slate-800 text-base">انتخاب سفارش گذشته از آرشیو کارخانه</h3>
+              </div>
+              <button
                 onClick={() => setShowArchivePicker(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Search Filter Bar */}
-            <div className="p-4 bg-slate-50 border-b border-slate-200">
-              <div className="relative">
-                <Search className="w-4 h-4 text-indigo-600 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="جستجو بر اساس نام محصول، کد آرشیو، نام مشتری، نوع مقوا، ابعاد..."
-                  value={archiveSearchTerm}
-                  onChange={(e) => setArchiveSearchTerm(e.target.value)}
-                  className="w-full pr-10 pl-4 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 bg-white"
-                  autoFocus
-                />
-              </div>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
+              <input
+                type="text"
+                value={archiveSearchTerm}
+                onChange={(e) => setArchiveSearchTerm(e.target.value)}
+                placeholder="جستجو بر اساس نام جعبه، نام مشتری، کد آرشیو..."
+                className="w-full pr-9 pl-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:bg-white transition"
+              />
             </div>
 
-            {/* Modal Body / Items List */}
-            <div className="p-4 overflow-y-auto flex-1 space-y-2.5">
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
               {loadingProjects ? (
-                <div className="py-12 text-center text-slate-400 font-bold text-xs">در حال بارگذاری آرشیو...</div>
-              ) : pastProjects.filter((p) => matchProduct(p, archiveSearchTerm)).length === 0 ? (
-                <div className="py-12 text-center text-slate-400 text-xs">
-                  هیچ موردی مطابق با جستجوی شما یافت نشد.
-                </div>
+                <div className="text-center py-8 text-xs text-slate-400">در حال بارگذاری آرشیو...</div>
+              ) : filteredPastProjects.length === 0 ? (
+                <div className="text-center py-8 text-xs text-slate-400">سفارشی در آرشیو یافت نشد.</div>
               ) : (
-                pastProjects
-                  .filter((p) => matchProduct(p, archiveSearchTerm))
-                  .map((p) => (
-                    <div
-                      key={p.id}
-                      onClick={() => handleSelectPastProduct(p)}
-                      className="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 cursor-pointer transition-all flex flex-wrap items-center justify-between gap-3 group"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                            کد: {p.archive_code || p.tracking_code}
-                          </span>
-                          <span className="font-black text-sm text-slate-900 group-hover:text-indigo-600">
-                            {p.title}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-500 flex items-center gap-3">
-                          <span>مشتری: <strong className="text-slate-700">{p.customer_name}</strong></span>
-                          <span>•</span>
-                          <span>مقوا: <strong className="text-slate-700">{p.cardboard_type || '---'}</strong></span>
-                          <span>•</span>
-                          <span>چاپ: <strong className="text-slate-700">{p.print_type || 'افست'}</strong></span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-                          {p.length_mm}×{p.width_mm}×{p.height_mm} mm
+                filteredPastProjects.map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => handleSelectPastProduct(p)}
+                    className="p-3.5 bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 rounded-2xl cursor-pointer transition flex items-center justify-between group"
+                  >
+                    <div>
+                      <div className="font-black text-slate-800 text-xs group-hover:text-indigo-950 flex items-center gap-2">
+                        <span>{p.title}</span>
+                        <span className="font-mono text-[10px] text-slate-400 bg-white px-2 py-0.5 rounded border border-slate-200">
+                          {p.archive_code || p.tracking_code}
                         </span>
-                        <button
-                          type="button"
-                          className="px-3 py-1.5 bg-indigo-600 group-hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors"
-                        >
-                          فراخوانی مشخصات
-                        </button>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-3">
+                        <span>مشتری: <strong>{p.customer_name}</strong></span>
+                        <span>تیراژ: <strong className="font-mono">{p.quantity?.toLocaleString('fa-IR')}</strong></span>
+                        <span>مقوا: <strong>{p.cardboard_type}</strong></span>
                       </div>
                     </div>
-                  ))
+                    <button className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold opacity-0 group-hover:opacity-100 transition">
+                      انتخاب و فراخوانی
+                    </button>
+                  </div>
+                ))
               )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-3 bg-slate-100 border-t border-slate-200 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowArchivePicker(false)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold"
-              >
-                بستن
-              </button>
             </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }
