@@ -1,0 +1,24 @@
+node_modules/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/backups/
+public/uploads/*
+!public/uploads/.gitkeep
+.env
+.DS_Store
+npm-debug.log*
+
+# فونت موقت تبدیل‌شده برای ساخت کاتالوگ و پیش‌نمایش‌ها
+data/Vazirmatn-catalog.ttf
+data/*.png
+
+# کاتالوگ‌های تولیدشده (با scripts/build-catalogs.py بازسازی می‌شوند)
+public/catalogs/*.pdf
+
+# خروجی‌های ساخت بسته پیش‌نمایش ویندوز (با npm run export:preview بازسازی می‌شوند)
+.preview-build/
+dist-preview/
+build-win/
+deliver/
+downloads/

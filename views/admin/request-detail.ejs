@@ -1,0 +1,91 @@
+<div class="page-head">
+  <div>
+    <div class="sub"><a href="/admin/requests">← بازگشت به فهرست درخواست‌ها</a></div>
+    <h1 class="mono"><%= r.code %></h1>
+    <div class="sub"><%= kind ? kind.label : r.kind %> — ثبت‌شده در <%= U.faDate(r.created_at) %></div>
+  </div>
+  <div class="actions">
+    <span class="badge badge-<%= r.status %>" style="font-size:13px;padding:6px 12px"><%= status.label %></span>
+    <a class="btn btn-ghost" href="tel:<%= r.phone %>">تماس</a>
+    <button class="btn btn-ghost" type="button" onclick="window.print()">چاپ</button>
+  </div>
+</div>
+
+<div class="split">
+  <div>
+    <div class="panel">
+      <div class="panel-head"><span>اطلاعات درخواست</span></div>
+      <div class="panel-body">
+        <div class="table-wrap" style="border:0">
+          <table class="data">
+            <tbody>
+              <tr><th style="width:32%">نام</th><td><%= r.name %></td></tr>
+              <tr><th>تلفن</th><td dir="ltr"><a href="tel:<%= r.phone %>"><%= U.toFa(r.phone) %></a></td></tr>
+              <% if (r.email) { %><tr><th>ایمیل</th><td dir="ltr"><a href="mailto:<%= r.email %>"><%= r.email %></a></td></tr><% } %>
+              <% if (r.city) { %><tr><th>شهر</th><td><%= r.city %></td></tr><% } %>
+              <% if (r.product_name) { %><tr><th>خودرو</th><td><a href="/products/<%= r.product_slug %>" target="_blank"><%= r.product_name %></a></td></tr><% } %>
+              <% if (r.dealer_name) { %><tr><th>نمایندگی</th><td><%= r.dealer_name %><% if (r.dealer_city) { %> — <%= r.dealer_city %><% } %><% if (r.dealer_phone) { %> · <a href="tel:<%= r.dealer_phone %>" dir="ltr"><%= U.toFa(r.dealer_phone) %></a><% } %></td></tr><% } %>
+              <% if (r.service_type) { %><tr><th>نوع خدمت</th><td><%= r.service_type %></td></tr><% } %>
+              <% if (r.vin) { %><tr><th>شماره شاسی (VIN)</th><td class="mono" dir="ltr"><%= r.vin %></td></tr><% } %>
+              <% if (r.plate) { %><tr><th>پلاک</th><td class="mono"><%= r.plate %></td></tr><% } %>
+              <% if (r.mileage) { %><tr><th>کارکرد</th><td><%= U.toFa(r.mileage) %> کیلومتر</td></tr><% } %>
+              <% if (r.part_name) { %><tr><th>قطعه</th><td><%= r.part_name %></td></tr><% } %>
+              <% if (r.part_number) { %><tr><th>کد قطعه</th><td class="mono" dir="ltr"><%= r.part_number %></td></tr><% } %>
+              <% if (r.quantity) { %><tr><th>تعداد</th><td><%= U.toFa(r.quantity) %></td></tr><% } %>
+              <% if (r.preferred_date) { %><tr><th>تاریخ پیشنهادی</th><td><%= U.toFa(r.preferred_date) %></td></tr><% } %>
+              <% if (r.time_slot) { %><tr><th>بازهٔ زمانی</th><td><%= r.time_slot %></td></tr><% } %>
+              <% if (r.notes) { %><tr><th>توضیحات مشتری</th><td><%= r.notes %></td></tr><% } %>
+              <% if (r.source) { %><tr><th>مسیر ثبت</th><td class="mono small" dir="ltr"><%= r.source %></td></tr><% } %>
+              <tr><th>آخرین به‌روزرسانی</th><td class="small muted"><%= U.faDate(r.updated_at) %></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <% if (r.admin_note) { %>
+      <div class="panel">
+        <div class="panel-head"><span>یادداشت کارشناس</span></div>
+        <div class="panel-body"><p style="margin:0"><%= r.admin_note %></p></div>
+      </div>
+    <% } %>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="panel-head"><span>تغییر وضعیت</span></div>
+      <div class="panel-body">
+        <form method="post" action="/admin/requests/<%= r.id %>/status">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="back" value="/admin/requests/<%= r.id %>">
+          <div class="field">
+            <label>وضعیت</label>
+            <select name="status">
+              <% Object.entries(statuses).forEach(function ([key, st]) { %>
+                <option value="<%= key %>" <%= r.status === key ? 'selected' : '' %>><%= st.label %></option>
+              <% }); %>
+            </select>
+          </div>
+          <div class="field">
+            <label>یادداشت / پیام برای مشتری</label>
+            <textarea name="admin_note" style="min-height:90px" placeholder="مثلاً: برای تاریخ ۱۴۰۵/۰۹/۱۲ ساعت ۱۰ هماهنگ شد"><%= r.admin_note || '' %></textarea>
+            <div class="hint">این متن در صفحهٔ پیگیری درخواست به مشتری نمایش داده می‌شود.</div>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%">ذخیره</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>اقدام‌ها</span></div>
+      <div class="panel-body" style="display:grid;gap:8px">
+        <a class="btn btn-ghost" href="tel:<%= r.phone %>" dir="ltr">☎ <%= U.toFa(r.phone) %></a>
+        <a class="btn btn-ghost" href="/track?code=<%= encodeURIComponent(r.code) %>" target="_blank">صفحهٔ پیگیری مشتری ↗</a>
+        <form method="post" action="/admin/requests/<%= r.id %>/delete" data-confirm="این درخواست حذف شود؟">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-danger" type="submit" style="width:100%">حذف درخواست</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

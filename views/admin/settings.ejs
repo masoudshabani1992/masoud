@@ -1,0 +1,219 @@
+<div class="page-head">
+  <div>
+    <h1>تنظیمات سایت</h1>
+    <div class="sub">اطلاعات پایه، راه‌های ارتباطی و شبکه‌های اجتماعی</div>
+  </div>
+</div>
+
+<form method="post" action="/admin/settings">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="split">
+    <div>
+      <div class="panel">
+        <div class="panel-head"><span>اطلاعات پایه</span></div>
+        <div class="panel-body">
+          <div class="form-row">
+            <div class="field"><label>نام سایت</label><input type="text" name="site_name" value="<%= s.site_name %>"></div>
+            <div class="field"><label>شعار / تگ‌لاین</label><input type="text" name="site_tagline" value="<%= s.site_tagline %>"></div>
+          </div>
+          <div class="field"><label>توضیحات سایت (متا پیش‌فرض)</label><textarea name="site_description" style="min-height:80px"><%= s.site_description %></textarea></div>
+          <div class="form-row">
+            <div class="field"><label>آدرس سایت (دامنه)</label><input type="text" name="site_url" value="<%= s.site_url %>" dir="ltr" class="mono"><div class="hint">مثال: https://www.kooshakhodro.com — برای canonical و sitemap</div></div>
+            <div class="field"><label>سامانه فروش</label><input type="text" name="sale_url" value="<%= s.sale_url %>" dir="ltr" class="mono"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>لوگو</label><input type="text" name="logo_url" value="<%= s.logo_url %>" dir="ltr" placeholder="/uploads/logo.png"></div>
+            <div class="field"><label>فاوآیکون</label><input type="text" name="favicon_url" value="<%= s.favicon_url %>" dir="ltr" placeholder="/uploads/favicon.png"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>اطلاعات تماس</span></div>
+        <div class="panel-body">
+          <div class="form-row">
+            <div class="field"><label>تلفن مرکزی</label><input type="text" name="phone" value="<%= s.phone %>" dir="ltr"></div>
+            <div class="field"><label>تلفن فروش</label><input type="text" name="sales_phone" value="<%= s.sales_phone %>" dir="ltr"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>خدمات پس از فروش</label><input type="text" name="support_phone" value="<%= s.support_phone %>" dir="ltr"></div>
+            <div class="field"><label>ایمیل</label><input type="email" name="email" value="<%= s.email %>" dir="ltr"></div>
+          </div>
+          <div class="field"><label>آدرس</label><textarea name="address" style="min-height:64px"><%= s.address %></textarea></div>
+          <div class="form-row">
+            <div class="field">
+              <label>عرض جغرافیایی دفتر مرکزی (lat)</label>
+              <input type="text" name="contact_lat" value="<%= s.contact_lat %>" dir="ltr" class="mono" placeholder="35.726500">
+            </div>
+            <div class="field">
+              <label>طول جغرافیایی دفتر مرکزی (lng)</label>
+              <input type="text" name="contact_lng" value="<%= s.contact_lng %>" dir="ltr" class="mono" placeholder="51.305000">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>شماره واتساپ (با کد کشور)</label>
+              <input type="text" name="whatsapp_number" value="<%= s.whatsapp_number %>" dir="ltr" class="mono" placeholder="989121234567">
+              <div class="hint">اگر خالی باشد، دکمهٔ واتساپ در نوار شناور موبایل نمایش داده نمی‌شود.</div>
+            </div>
+            <div class="field">
+              <label>لینک نقشه (اختیاری)</label>
+              <input type="text" name="contact_map" value="<%= s.contact_map %>" dir="ltr" placeholder="https://neshan.org/...">
+              <div class="hint">اگر مختصات بالا معتبر باشد، نقشه خودکار نمایش داده می‌شود.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>اسلایدر صفحه اصلی</span></div>
+        <div class="panel-body">
+          <div class="form-row">
+            <div class="field">
+              <label>پخش خودکار</label>
+              <select name="slider_autoplay">
+                <option value="1" <%= s.slider_autoplay !== '0' ? 'selected' : '' %>>فعال — اسلایدها خودکار عوض شوند</option>
+                <option value="0" <%= s.slider_autoplay === '0' ? 'selected' : '' %>>غیرفعال — فقط با کلیک کاربر</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>مدت نمایش هر اسلاید (ثانیه)</label>
+              <input type="number" name="slider_interval" min="3" max="20" value="<%= s.slider_interval || 6 %>">
+            </div>
+          </div>
+          <a href="/admin/slides" class="btn btn-ghost btn-sm">مدیریت اسلایدها ←</a>
+        </div>
+      </div>
+
+      <div class="panel" id="notify">
+        <div class="panel-head"><span>اعلان خودکار سرنخ‌ها</span></div>
+        <div class="panel-body">
+          <p class="small muted" style="margin-top:0">هر بار که فرم تماس، استعلام محصول یا یکی از فرم‌های آنلاین پر شود، یک اعلان برای شما ارسال می‌شود. هر دو کانال را می‌توانید هم‌زمان فعال کنید.</p>
+
+          <% if (typeof notifyResult !== 'undefined' && notifyResult) { %>
+            <div class="alert <%= /موفق/.test(notifyResult) ? 'alert-success' : 'alert-error' %>"><%= notifyResult %></div>
+          <% } %>
+
+          <div class="form-row">
+            <div class="field">
+              <label>ایمیل</label>
+              <select name="notify_email_enabled">
+                <option value="0" <%= s.notify_email_enabled !== '1' ? 'selected' : '' %>>غیرفعال</option>
+                <option value="1" <%= s.notify_email_enabled === '1' ? 'selected' : '' %>>فعال</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>آدرس دریافت‌کننده</label>
+              <input type="email" name="notify_email" value="<%= s.notify_email %>" dir="ltr" placeholder="sales@kooshakhodro.com">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>SMTP Host</label><input type="text" name="smtp_host" value="<%= s.smtp_host %>" dir="ltr" class="mono" placeholder="smtp.gmail.com"></div>
+            <div class="field"><label>پورت</label><input type="text" name="smtp_port" value="<%= s.smtp_port %>" dir="ltr" class="mono" placeholder="587"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>نام کاربری SMTP</label><input type="text" name="smtp_user" value="<%= s.smtp_user %>" dir="ltr" autocomplete="off"></div>
+            <div class="field"><label>رمز SMTP</label><input type="password" name="smtp_pass" value="" dir="ltr" autocomplete="new-password" placeholder="<%= s.smtp_pass ? 'برای تغییر، رمز تازه را وارد کنید' : 'رمز عبور' %>"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>ایمیل فرستنده</label><input type="text" name="smtp_from" value="<%= s.smtp_from %>" dir="ltr" placeholder="noreply@kooshakhodro.com"></div>
+            <div class="field">
+              <label>اتصال امن (SSL)</label>
+              <select name="smtp_secure">
+                <option value="0" <%= s.smtp_secure !== '1' ? 'selected' : '' %>>STARTTLS (پورت ۵۸۷)</option>
+                <option value="1" <%= s.smtp_secure === '1' ? 'selected' : '' %>>SSL مستقیم (پورت ۴۶۵)</option>
+              </select>
+            </div>
+          </div>
+
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+
+          <div class="form-row">
+            <div class="field">
+              <label>تلگرام</label>
+              <select name="notify_telegram_enabled">
+                <option value="0" <%= s.notify_telegram_enabled !== '1' ? 'selected' : '' %>>غیرفعال</option>
+                <option value="1" <%= s.notify_telegram_enabled === '1' ? 'selected' : '' %>>فعال</option>
+              </select>
+            </div>
+            <div class="field"><label>Chat ID</label><input type="text" name="telegram_chat_id" value="<%= s.telegram_chat_id %>" dir="ltr" class="mono" placeholder="-100123456789"></div>
+          </div>
+          <div class="field"><label>توکن ربات تلگرام</label><input type="text" name="telegram_bot_token" value="<%= s.telegram_bot_token %>" dir="ltr" class="mono" autocomplete="off" placeholder="123456:ABC-DEF..."></div>
+          <div class="hint" style="margin-bottom:14px">ربات را از <span class="mono">@BotFather</span> بسازید، به گروه/چت اضافه کنید و Chat ID را وارد کنید.</div>
+
+          <button class="btn btn-ghost" type="submit" formaction="/admin/settings/test-notify" formnovalidate>ارسال پیام آزمایشی</button>
+        </div>
+      </div>
+
+      <% if (typeof notifications !== 'undefined' && notifications.length) { %>
+        <div class="panel">
+          <div class="panel-head"><span>آخرین تلاش‌های ارسال</span></div>
+          <div class="panel-body" style="padding:0">
+            <div class="table-wrap" style="border:0">
+              <table class="data">
+                <thead><tr><th>کانال</th><th>مقصد</th><th>وضعیت</th><th>خطا</th><th>زمان</th></tr></thead>
+                <tbody>
+                  <% notifications.forEach(function (n) { %>
+                    <tr>
+                      <td class="small"><%= n.channel === 'email' ? 'ایمیل' : n.channel === 'telegram' ? 'تلگرام' : 'سیستم' %></td>
+                      <td class="small mono" dir="ltr" style="max-width:150px;overflow:hidden;text-overflow:ellipsis"><%= n.target || '—' %></td>
+                      <td><span class="badge badge-<%= n.status === 'sent' ? 'done' : n.status === 'failed' ? 'new' : 'draft' %>"><%= n.status === 'sent' ? 'ارسال شد' : n.status === 'failed' ? 'ناموفق' : 'رد شد' %></span></td>
+                      <td class="small muted" style="max-width:260px"><%= n.error || '—' %></td>
+                      <td class="small muted nowrap"><%= U.faDateShort(n.created_at) %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="panel">
+        <div class="panel-head"><span>شبکه‌های اجتماعی</span></div>
+        <div class="panel-body">
+          <div class="form-row">
+            <div class="field"><label>اینستاگرام</label><input type="url" name="social_instagram" value="<%= s.social_instagram %>" dir="ltr"></div>
+            <div class="field"><label>تلگرام</label><input type="url" name="social_telegram" value="<%= s.social_telegram %>" dir="ltr"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label>لینکدین</label><input type="url" name="social_linkedin" value="<%= s.social_linkedin %>" dir="ltr"></div>
+            <div class="field"><label>آپارات</label><input type="url" name="social_aparat" value="<%= s.social_aparat %>" dir="ltr"></div>
+          </div>
+          <div class="field"><label>درباره ما در فوتر</label><textarea name="footer_about" style="min-height:80px"><%= s.footer_about %></textarea></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="panel-body">
+          <button class="btn btn-primary" type="submit" style="width:100%">ذخیره تنظیمات</button>
+        </div>
+      </div>
+
+      <% if (admin.role === 'admin') { %>
+        <div class="panel">
+          <div class="panel-head"><span>پشتیبان‌گیری</span></div>
+          <div class="panel-body">
+            <p class="small muted">یک نسخه از دیتابیس در پوشه <span class="mono">data/backups</span> ذخیره می‌شود.</p>
+            <form method="post" action="/admin/backup">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-ghost" type="submit" style="width:100%">ساخت نسخه پشتیبان</button>
+            </form>
+          </div>
+        </div>
+      <% } %>
+
+      <div class="panel">
+        <div class="panel-head"><span>راهنما</span></div>
+        <div class="panel-body small" style="line-height:2">
+          <div><b>انتشار:</b> محتوا تا زمانی که «منتشر» نشود در سایت دیده نمی‌شود.</div>
+          <div><b>زمان‌بندی:</b> با وضعیت «زمان‌بندی شده» و تاریخ آینده، مطلب در آن تاریخ منتشر می‌شود.</div>
+          <div><b>تصاویر:</b> در بخش «رسانه» آپلود کنید و از ادیتور انتخاب کنید.</div>
+          <div><b>سئو:</b> در صفحه سئو می‌توانید قالب عنوان و ریدایرکت‌ها را مدیریت کنید.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>

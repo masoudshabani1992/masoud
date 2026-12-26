@@ -1,0 +1,93 @@
+<div class="page-head">
+  <div>
+    <h1>درخواست‌های آنلاین</h1>
+    <div class="sub">
+      نوبت سرویس، تست رانندگی و قطعهٔ یدکی —
+      <b><%= U.toFa(counts.new) %></b> درخواست جدید از مجموع <b><%= U.toFa(counts.total) %></b>
+    </div>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="/admin/requests/export.csv<%= kind ? '?kind=' + kind : '' %>">خروجی اکسل (CSV)</a>
+  </div>
+</div>
+
+<div class="tabs">
+  <a href="/admin/requests<%= status ? '?status=' + status : '' %>" class="<%= !kind ? 'active' : '' %>">همه</a>
+  <% Object.values(kinds).forEach(function (k) { %>
+    <a href="/admin/requests?kind=<%= k.key %><%= status ? '&status=' + status : '' %>" class="<%= kind === k.key ? 'active' : '' %>">
+      <%= k.label %>
+      <% if (counts.byKind[k.key] && counts.byKind[k.key].new) { %>
+        <span class="badge badge-new" style="margin-inline-start:4px"><%= U.toFa(counts.byKind[k.key].new) %></span>
+      <% } %>
+    </a>
+  <% }); %>
+</div>
+
+<div class="tabs" style="border:0;margin-top:-10px">
+  <a href="/admin/requests<%= kind ? '?kind=' + kind : '' %>" class="<%= !status ? 'active' : '' %>">همه وضعیت‌ها</a>
+  <% Object.entries(statuses).forEach(function ([key, st]) { %>
+    <a href="/admin/requests?<%= kind ? 'kind=' + kind + '&' : '' %>status=<%= key %>" class="<%= status === key ? 'active' : '' %>"><%= st.label %></a>
+  <% }); %>
+  <form method="get" action="/admin/requests" style="margin-inline-start:auto;display:flex;gap:6px;padding-bottom:6px">
+    <% if (kind) { %><input type="hidden" name="kind" value="<%= kind %>"><% } %>
+    <% if (status) { %><input type="hidden" name="status" value="<%= status %>"><% } %>
+    <input type="search" name="q" value="<%= q %>" placeholder="نام، تلفن، کد، شاسی…" style="padding:7px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px">
+    <button class="btn btn-ghost btn-xs" type="submit">جست‌وجو</button>
+  </form>
+</div>
+
+<% if (!rows.length) { %>
+  <div class="card">
+    <div class="empty">
+      <div class="big">📥</div>
+      <p>هنوز درخواستی ثبت نشده است.</p>
+      <p class="small muted">فرم‌های <a href="/service" target="_blank">نوبت سرویس</a>،
+        <a href="/test-drive" target="_blank">تست رانندگی</a> و
+        <a href="/parts" target="_blank">قطعهٔ یدکی</a> در سایت فعال هستند.</p>
+    </div>
+  </div>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>کد</th><th>نوع</th><th>نام و تماس</th><th>خودرو / نمایندگی</th>
+          <th>جزئیات</th><th>تاریخ</th><th>وضعیت</th><th style="width:170px">عملیات</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td class="mono small"><a href="/admin/requests/<%= r.id %>"><%= r.code %></a></td>
+            <td class="small"><%= (kinds[r.kind] || {}).short || r.kind %></td>
+            <td class="title-cell">
+              <a href="/admin/requests/<%= r.id %>"><%= r.name %></a>
+              <div class="small muted"><a href="tel:<%= r.phone %>" dir="ltr"><%= r.phone %></a><% if (r.city) { %> · <%= r.city %><% } %></div>
+            </td>
+            <td class="small muted">
+              <%= r.product_name || '—' %>
+              <% if (r.dealer_name) { %><br><%= r.dealer_name %><% } %>
+            </td>
+            <td class="small muted" style="max-width:210px">
+              <% if (r.service_type) { %><%= r.service_type %><% } %>
+              <% if (r.part_name) { %>قطعه: <%= r.part_name %><% } %>
+              <% if (r.preferred_date) { %> · <%= U.toFa(r.preferred_date) %><% } %>
+              <% if (!r.service_type && !r.part_name && !r.preferred_date) { %>—<% } %>
+            </td>
+            <td class="small muted nowrap"><%= U.faDateShort(r.created_at) %></td>
+            <td><span class="badge badge-<%= r.status %>"><%= statuses[r.status] ? statuses[r.status].label : r.status %></span></td>
+            <td>
+              <div class="row-actions">
+                <a class="btn btn-ghost btn-xs" href="/admin/requests/<%= r.id %>">مشاهده</a>
+                <form method="post" action="/admin/requests/<%= r.id %>/delete" style="display:inline" data-confirm="این درخواست حذف شود؟">
+                  <input type="hidden" name="_csrf" value="<%= csrf %>">
+                  <button class="btn btn-danger btn-xs" type="submit">حذف</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
