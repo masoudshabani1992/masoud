@@ -291,6 +291,32 @@ function migrate() {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  -- گزارش انتقال محتوا از وردپرس
+  CREATE TABLE IF NOT EXISTS wp_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT,
+    size INTEGER,
+    status TEXT NOT NULL DEFAULT 'running',  -- running | done | failed
+    stats_json TEXT,
+    error TEXT,
+    user_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  -- نقشهٔ تطبیق آیتم‌های وردپرس با محتوای این CMS (برای تکرارپذیری و ریدایرکت)
+  CREATE TABLE IF NOT EXISTS wp_map (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    wp_type TEXT NOT NULL,                  -- post | page | product | attachment
+    wp_id INTEGER NOT NULL,
+    local_table TEXT NOT NULL,              -- posts | products | media
+    local_id INTEGER NOT NULL,
+    old_url TEXT,
+    new_url TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(wp_type, wp_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_wp_map_local ON wp_map(local_table, local_id);
   CREATE INDEX IF NOT EXISTS idx_requests_kind ON requests(kind, status, created_at);
   CREATE INDEX IF NOT EXISTS idx_requests_code ON requests(code);
   CREATE INDEX IF NOT EXISTS idx_notifications_created ON notifications(created_at);

@@ -69,7 +69,7 @@ function csrfToken(req) {
   return '';
 }
 
-const SAFE_UPLOAD_PATHS = [/^\/(admin\/)?media\/(upload|upload-json|file)/];
+const SAFE_UPLOAD_PATHS = [/^\/(admin\/)?media\/(upload|upload-json|file)/, /^\/import$/];
 
 /** بررسی توکن CSRF در فرم‌های پنل */
 function verifyCsrf(req, res, next) {

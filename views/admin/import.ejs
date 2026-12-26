@@ -1,0 +1,167 @@
+<div class="page-head">
+  <div>
+    <h1>انتقال محتوا از وردپرس</h1>
+    <div class="sub">فایل خروجی XML وردپرس را بارگذاری کنید؛ نوشته‌ها، برگه‌ها، محصولات، تصاویر و آدرس‌ها خودکار منتقل می‌شوند.</div>
+  </div>
+  <div class="actions">
+    <a class="btn btn-ghost" href="/admin/settings">پشتیبان‌گیری قبل از انتقال</a>
+  </div>
+</div>
+
+<% if (err) { %><div class="alert alert-error"><%= err %></div><% } %>
+<% if (ok && current) { %><div class="alert alert-success">انتقال با موفقیت انجام شد. گزارش در پایین همین صفحه است.</div><% } %>
+
+<div class="split">
+  <div>
+    <% if (current && current.stats && current.stats.items) { %>
+      <div class="panel">
+        <div class="panel-head">
+          <span>گزارش آخرین انتقال — <span class="mono"><%= current.filename %></span></span>
+          <span class="badge badge-<%= current.status === 'done' ? 'done' : current.status === 'failed' ? 'new' : 'draft' %>">
+            <%= current.status === 'done' ? 'انجام شد' : current.status === 'failed' ? 'خطا' : 'در حال اجرا' %>
+          </span>
+        </div>
+        <div class="panel-body">
+          <% if (current.stats.dryRun) { %>
+            <div class="alert alert-info" style="background:#eef5fd;color:#0b4a8f;border:1px solid #cfe0f2">
+              این اجرا «پیش‌نمایش» بود و هیچ چیزی در سایت ذخیره نشده است.
+            </div>
+          <% } %>
+          <div class="stat-grid" style="grid-template-columns:repeat(4,1fr)">
+            <div class="stat"><div class="ico">📰</div><div><b><%= U.toFa(current.stats.news || 0) %></b><span>خبر</span></div></div>
+            <div class="stat"><div class="ico">📋</div><div><b><%= U.toFa(current.stats.circulars || 0) %></b><span>بخشنامه</span></div></div>
+            <div class="stat"><div class="ico">📄</div><div><b><%= U.toFa(current.stats.pages || 0) %></b><span>صفحه</span></div></div>
+            <div class="stat"><div class="ico">🚗</div><div><b><%= U.toFa(current.stats.products || 0) %></b><span>محصول</span></div></div>
+          </div>
+          <div class="stat-grid" style="grid-template-columns:repeat(4,1fr)">
+            <div class="stat"><div class="ico">🖼</div><div><b><%= U.toFa(current.stats.media || 0) %></b><span>فایل رسانه دانلود شد</span></div></div>
+            <div class="stat"><div class="ico">🔗</div><div><b><%= U.toFa(current.stats.redirects || 0) %></b><span>ریدایرکت ۳۰۱ ساخته شد</span></div></div>
+            <div class="stat"><div class="ico">♻️</div><div><b><%= U.toFa(current.stats.updated || 0) %></b><span>مورد به‌روزرسانی شد</span></div></div>
+            <div class="stat"><div class="ico">⏭</div><div><b><%= U.toFa(current.stats.skipped || 0) %></b><span>رد شد (منو/ویجت)</span></div></div>
+          </div>
+
+          <% if (current.stats.errors && current.stats.errors.length) { %>
+            <div class="panel" style="margin:0;border-color:#f3c9c9">
+              <div class="panel-head" style="color:#a11d1d"><span>هشدارها (<%= U.toFa(current.stats.errors.length) %>)</span></div>
+              <div class="panel-body small" style="max-height:240px;overflow:auto;line-height:2">
+                <% current.stats.errors.slice(0, 60).forEach(function (e) { %><div>• <%= e %></div><% }); %>
+                <% if (current.stats.errors.length > 60) { %><div class="muted">… و <%= U.toFa(current.stats.errors.length - 60) %> مورد دیگر</div><% } %>
+              </div>
+            </div>
+          <% } %>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <a class="btn btn-ghost btn-sm" href="/admin/news" target="_blank">مشاهده اخبار</a>
+            <a class="btn btn-ghost btn-sm" href="/admin/circulars" target="_blank">بخشنامه‌ها</a>
+            <a class="btn btn-ghost btn-sm" href="/admin/pages" target="_blank">صفحات</a>
+            <a class="btn btn-ghost btn-sm" href="/admin/products" target="_blank">محصولات</a>
+            <a class="btn btn-ghost btn-sm" href="/admin/seo" target="_blank">ریدایرکت‌ها</a>
+          </div>
+        </div>
+      </div>
+    <% } %>
+
+    <div class="panel">
+      <div class="panel-head"><span>بارگذاری فایل خروجی وردپرس</span></div>
+      <div class="panel-body">
+        <form method="post" action="/admin/import" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+          <div class="field">
+            <label>فایل XML (WXR)</label>
+            <input type="file" name="file" accept=".xml,text/xml,application/xml" required>
+            <div class="hint">از پیشخوان وردپرس: <span class="mono">ابزارها ← خروجی گرفتن ← همهٔ محتواها</span> — فایل با پسوند <span class="mono">.xml</span></div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label>محتوای قابل انتقال</label>
+              <label class="check"><input type="checkbox" name="posts" value="1" checked> نوشته‌ها ← اخبار و بخشنامه‌ها</label>
+              <label class="check"><input type="checkbox" name="pages" value="1" checked> برگه‌ها ← صفحات سایت</label>
+              <label class="check"><input type="checkbox" name="products" value="1" checked> محصولات ووکامرس ← محصولات</label>
+            </div>
+            <div class="field">
+              <label>تصاویر و آدرس‌ها</label>
+              <label class="check"><input type="checkbox" name="media" value="1" checked> دانلود تصاویر و پیوست‌ها</label>
+              <label class="check"><input type="checkbox" name="redirects" value="1" checked> ساخت ریدایرکت ۳۰۱ از آدرس‌های قدیمی</label>
+              <label class="check"><input type="checkbox" name="draft" value="1"> انتقال به‌صورت پیش‌نویس (منتشر نشود)</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="check"><input type="checkbox" name="dryRun" value="1"> فقط پیش‌نمایش (بدون ذخیره در سایت)</label>
+          </div>
+
+          <button class="btn btn-primary" type="submit">شروع انتقال</button>
+          <span class="small muted" style="margin-inline-start:10px">در فایل‌های بزرگ ممکن است چند دقیقه طول بکشد؛ صفحه را نبندید.</span>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>تاریخچهٔ انتقال‌ها</span></div>
+      <div class="panel-body" style="padding:0">
+        <% if (!runs.length) { %>
+          <div class="empty"><div class="big">📦</div><p>هنوز انتقالی انجام نشده است.</p></div>
+        <% } else { %>
+          <div class="table-wrap" style="border:0">
+            <table class="data">
+              <thead><tr><th>تاریخ</th><th>فایل</th><th>نتیجه</th><th>خبر</th><th>بخشنامه</th><th>صفحه</th><th>محصول</th><th>رسانه</th><th>وضعیت</th></tr></thead>
+              <tbody>
+                <% runs.forEach(function (r) { %>
+                  <tr>
+                    <td class="small muted nowrap"><%= U.faDateShort(r.created_at) %></td>
+                    <td class="small"><a href="/admin/import?run=<%= r.id %>" class="mono"><%= U.truncate(r.filename, 28) %></a></td>
+                    <td class="small"><%= r.stats.dryRun ? 'پیش‌نمایش' : 'انتقال' %></td>
+                    <td class="small"><%= U.toFa(r.stats.news || 0) %></td>
+                    <td class="small"><%= U.toFa(r.stats.circulars || 0) %></td>
+                    <td class="small"><%= U.toFa(r.stats.pages || 0) %></td>
+                    <td class="small"><%= U.toFa(r.stats.products || 0) %></td>
+                    <td class="small"><%= U.toFa(r.stats.media || 0) %></td>
+                    <td><span class="badge badge-<%= r.status === 'done' ? 'done' : r.status === 'failed' ? 'new' : 'draft' %>"><%= r.status === 'done' ? 'انجام شد' : r.status === 'failed' ? 'خطا' : 'در حال اجرا' %></span></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <div class="panel-head"><span>راهنمای گرفتن خروجی از وردپرس</span></div>
+      <div class="panel-body small" style="line-height:2">
+        <ol style="padding-inline-start:18px;margin:0">
+          <li>ورود به پیشخوان وردپرس</li>
+          <li><b>ابزارها ← خروجی گرفتن</b> (Tools ← Export)</li>
+          <li>انتخاب <b>«همهٔ محتواها»</b> و کلیک روی <b>دانلود فایل خروجی</b></li>
+          <li>بارگذاری همان فایل در فرم کنار</li>
+        </ol>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <div><b>چه چیزی منتقل می‌شود؟</b></div>
+        <div>نوشته‌ها و دسته‌بندی‌ها، برگه‌ها، محصولات ووکامرس (قیمت/گالری)، تصاویر و PDF، عنوان و توضیحات سئو (Yoast / Rank Math)، و آدرس‌های قدیمی برای ریدایرکت.</div>
+        <div style="margin-top:10px"><b>چه چیزی منتقل نمی‌شود؟</b></div>
+        <div>دیدگاه‌ها (این CMS دیدگاه ندارد)، منوها و ویجت‌ها، کاربران وردپرس، شورت‌کدهای افزونه‌ها (حذف می‌شوند)، و فرم‌سازها.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>وضعیت فعلی</span></div>
+      <div class="panel-body small" style="line-height:2.2">
+        <div>آیتم‌های منتقل‌شده (نگاشت): <b><%= U.toFa(mapped.posts + mapped.pages + mapped.products) %></b></div>
+        <div>فایل‌های رسانهٔ منتقل‌شده: <b><%= U.toFa(mapped.media) %></b></div>
+        <div>ریدایرکت‌های ثبت‌شده: <b><%= U.toFa(mapped.redirects) %></b></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>نکتهٔ مهم</span></div>
+      <div class="panel-body small" style="line-height:2">
+        پیش از انتقال، از دکمهٔ <b>پشتیبان‌گیری</b> در تنظیمات استفاده کنید. انتقال تکرارپذیر است: اگر همان فایل را دوباره بارگذاری کنید،
+        محتوای تکراری ساخته نمی‌شود و همان آیتم‌ها به‌روزرسانی می‌شوند.
+      </div>
+    </div>
+  </div>
+</div>

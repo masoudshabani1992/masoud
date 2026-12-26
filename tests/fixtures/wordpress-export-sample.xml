@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+  نمونهٔ کوچک فایل خروجی وردپرس (WXR) برای آزمایش انتقال.
+  برای تست: node scripts/import-wp.js tests/fixtures/wordpress-export-sample.xml --dry
+-->
+<rss version="2.0"
+  xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+  xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:wp="http://wordpress.org/export/1.2/">
+<channel>
+  <title>کوشا خودرو (سایت قدیمی)</title>
+  <link>https://old.koosha.example</link>
+  <description>سایت قدیمی وردپرسی</description>
+  <wp:wxr_version>1.2</wp:wxr_version>
+  <wp:base_site_url>https://old.koosha.example</wp:base_site_url>
+  <wp:base_blog_url>https://old.koosha.example</wp:base_blog_url>
+
+  <!-- ================= نوشته ۱: خبر ================= -->
+  <item>
+    <title><![CDATA[عرضه کیا اسپورتیج ۲۰۲۶ در بازار ایران]]></title>
+    <link>https://old.koosha.example/archives/101</link>
+    <pubDate>Mon, 03 Nov 2025 09:00:00 +0000</pubDate>
+    <dc:creator><![CDATA[admin]]></dc:creator>
+    <content:encoded><![CDATA[
+      <!-- wp:paragraph -->
+      <p>کوشا خودرو نسخهٔ فیس‌لیفت اسپورتیج را عرضه کرد. برای اطلاعات بیشتر به <a href="https://old.koosha.example/products">صفحه محصولات</a> مراجعه کنید.</p>
+      <!-- /wp:paragraph -->
+      <!-- wp:image {"id":501} -->
+      <figure class="wp-block-image"><img src="http://127.0.0.1:3000/img/cars/sportage-2026-hero.jpg" alt="اسپورتیج ۲۰۲۶" class="wp-image-501"/></figure>
+      <!-- /wp:image -->
+      [caption id="attachment_501" align="aligncenter" width="800"]اسپورتیج نیوفیس[/caption]
+      <p>قیمت اعلامی: <strong>۱۲ میلیارد و ۴۷۳ میلیون تومان</strong>.</p>
+    ]]></content:encoded>
+    <excerpt:encoded><![CDATA[کوشا خودرو نخستین عرضه‌کننده نسخه فیس‌لیفت اسپورتیج در ایران شد.]]></excerpt:encoded>
+    <wp:post_id>101</wp:post_id>
+    <wp:post_date><![CDATA[2025-11-03 12:30:00]]></wp:post_date>
+    <wp:post_date_gmt><![CDATA[2025-11-03 09:00:00]]></wp:post_date_gmt>
+    <wp:post_name><![CDATA[sportage-2026-launch]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_parent>0</wp:post_parent>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <category domain="category" nicename="company-news"><![CDATA[اخبار شرکت]]></category>
+    <wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[501]]></wp:meta_value></wp:postmeta>
+    <wp:postmeta><wp:meta_key><![CDATA[_yoast_wpseo_title]]></wp:meta_key><wp:meta_value><![CDATA[عرضه اسپورتیج ۲۰۲۶ | کوشا خودرو]]></wp:meta_value></wp:postmeta>
+    <wp:postmeta><wp:meta_key><![CDATA[_yoast_wpseo_metadesc]]></wp:meta_key><wp:meta_value><![CDATA[قیمت و شرایط عرضه کیا اسپورتیج نیوفیس ۲۰۲۶ توسط کوشا خودرو.]]></wp:meta_value></wp:postmeta>
+  </item>
+
+  <!-- ================= نوشته ۲: بخشنامه ================= -->
+  <item>
+    <title><![CDATA[بخشنامه شماره ۱۴۰۵/۳۲۰ — شرایط فروش پیکانتو]]></title>
+    <link>https://old.koosha.example/?p=102</link>
+    <content:encoded><![CDATA[
+      <p>شرایط فروش فوری کیا پیکانتو اعلام شد. پیش‌پرداخت ۶۵٪ و تحویل ۳۰ روزه.</p>
+      <p><a href="https://old.koosha.example/wp-content/uploads/2025/11/picanto.pdf">دانلود متن بخشنامه (PDF)</a></p>
+    ]]></content:encoded>
+    <excerpt:encoded><![CDATA[بخشنامه شرایط فروش پیکانتو با تحویل ۳۰ روزه.]]></excerpt:encoded>
+    <wp:post_id>102</wp:post_id>
+    <wp:post_date><![CDATA[2025-11-10 10:00:00]]></wp:post_date>
+    <wp:post_name><![CDATA[bakhshname-1405-320]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <category domain="category" nicename="bakhshname"><![CDATA[بخشنامه‌ها]]></category>
+  </item>
+
+  <!-- ================= نوشته ۳: پیش‌نویس ================= -->
+  <item>
+    <title><![CDATA[یادداشت داخلی دربارهٔ قیمت‌گذاری]]></title>
+    <link>https://old.koosha.example/?p=103</link>
+    <content:encoded><![CDATA[<p>پیش‌نویس است و نباید در سایت منتشر شود.</p>]]></content:encoded>
+    <wp:post_id>103</wp:post_id>
+    <wp:post_date><![CDATA[2025-10-01 08:00:00]]></wp:post_date>
+    <wp:post_name><![CDATA[internal-pricing-note]]></wp:post_name>
+    <wp:status><![CDATA[draft]]></wp:status>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <category domain="category" nicename="company-news"><![CDATA[اخبار شرکت]]></category>
+  </item>
+
+  <!-- ================= برگه ================= -->
+  <item>
+    <title><![CDATA[درباره کوشا خودرو (نسخه قدیمی)]]></title>
+    <link>https://old.koosha.example/about-us/</link>
+    <content:encoded><![CDATA[
+      <h2>تاریخچه</h2>
+      <p>کوشا خودرو از سال ۱۳۸۷ فعالیت خود را آغاز کرده است. <a href="https://old.koosha.example/contact">تماس با ما</a></p>
+      <table><tbody><tr><td>سال تأسیس</td><td>۱۳۸۷</td></tr></tbody></table>
+    ]]></content:encoded>
+    <wp:post_id>201</wp:post_id>
+    <wp:post_date><![CDATA[2024-05-20 11:00:00]]></wp:post_date>
+    <wp:post_name><![CDATA[about-us]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_type><![CDATA[page]]></wp:post_type>
+  </item>
+
+  <!-- ================= محصول ووکامرس ================= -->
+  <item>
+    <title><![CDATA[کیا سراتو ۲۰۲۴]]></title>
+    <link>https://old.koosha.example/product/cerato-2024/</link>
+    <content:encoded><![CDATA[<p>سدان کامپکت کیا با موتور ۱.۶ لیتری و گیربکس اتوماتیک.</p>]]></content:encoded>
+    <excerpt:encoded><![CDATA[سدان کامپکت اقتصادی کیا با شرایط فروش ویژه.]]></excerpt:encoded>
+    <wp:post_id>301</wp:post_id>
+    <wp:post_date><![CDATA[2025-09-01 09:00:00]]></wp:post_date>
+    <wp:post_name><![CDATA[cerato-2024]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_type><![CDATA[product]]></wp:post_type>
+    <wp:postmeta><wp:meta_key><![CDATA[_price]]></wp:meta_key><wp:meta_value><![CDATA[9850000000]]></wp:meta_value></wp:postmeta>
+    <wp:postmeta><wp:meta_key><![CDATA[_sku]]></wp:meta_key><wp:meta_value><![CDATA[KIA-CERATO-2024]]></wp:meta_value></wp:postmeta>
+    <wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[502]]></wp:meta_value></wp:postmeta>
+  </item>
+
+  <!-- ================= پیوست‌ها ================= -->
+  <item>
+    <title><![CDATA[sportage-2026-hero]]></title>
+    <link>https://old.koosha.example/wp-content/uploads/2025/11/sportage-2026-hero.jpg</link>
+    <wp:post_id>501</wp:post_id>
+    <wp:post_parent>101</wp:post_parent>
+    <wp:post_type><![CDATA[attachment]]></wp:post_type>
+    <wp:attachment_url><![CDATA[http://127.0.0.1:3000/img/cars/sportage-2026-hero.jpg]]></wp:attachment_url>
+    <wp:post_mime_type><![CDATA[image/jpeg]]></wp:post_mime_type>
+    <wp:postmeta><wp:meta_key><![CDATA[_wp_attachment_image_alt]]></wp:meta_key><wp:meta_value><![CDATA[کیا اسپورتیج نیوفیس ۲۰۲۶]]></wp:meta_value></wp:postmeta>
+  </item>
+  <item>
+    <title><![CDATA[cerato-cover]]></title>
+    <link>https://old.koosha.example/wp-content/uploads/2025/09/cerato.jpg</link>
+    <wp:post_id>502</wp:post_id>
+    <wp:post_parent>301</wp:post_parent>
+    <wp:post_type><![CDATA[attachment]]></wp:post_type>
+    <wp:attachment_url><![CDATA[http://127.0.0.1:3000/img/cars/card-cerato-2024.jpg]]></wp:attachment_url>
+    <wp:post_mime_type><![CDATA[image/jpeg]]></wp:post_mime_type>
+  </item>
+  <item>
+    <title><![CDATA[cerato-gallery-2]]></title>
+    <link>https://old.koosha.example/wp-content/uploads/2025/09/cerato-2.jpg</link>
+    <wp:post_id>503</wp:post_id>
+    <wp:post_parent>301</wp:post_parent>
+    <wp:post_type><![CDATA[attachment]]></wp:post_type>
+    <wp:attachment_url><![CDATA[http://127.0.0.1:3000/img/cars/cerato-2.jpg]]></wp:attachment_url>
+    <wp:post_mime_type><![CDATA[image/jpeg]]></wp:post_mime_type>
+  </item>
+
+  <!-- ================= آیتم منو (باید رد شود) ================= -->
+  <item>
+    <title><![CDATA[خانه]]></title>
+    <wp:post_id>601</wp:post_id>
+    <wp:post_type><![CDATA[nav_menu_item]]></wp:post_type>
+    <wp:status><![CDATA[publish]]></wp:status>
+  </item>
+</channel>
+</rss>

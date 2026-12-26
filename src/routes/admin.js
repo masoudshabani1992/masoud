@@ -14,6 +14,14 @@ const settingsLib = require('../settings');
 const { uploadImage, uploadAny, record, mediaById, removeMedia, backupDb, UPLOAD_DIR } = require('../upload');
 const { DATA_DIR } = require('../db');
 const { render } = require('../render-admin');
+const multer = require('multer');
+const importWp = require('../import-wp');
+
+// فایل خروجی وردپرس در حافظه خوانده می‌شود (بدون ذخیره روی دیسک)
+const uploadWxr = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024, files: 1 },
+});
 
 const router = express.Router();
 
@@ -1065,6 +1073,80 @@ router.post('/requests/:id/delete', (req, res) => {
   run('DELETE FROM requests WHERE id = ?', [id]);
   logActivity(req, 'delete', 'request', id);
   res.redirect('/admin/requests?ok=1');
+});
+
+/* ================= انتقال از وردپرس ================= */
+function safeJson(v) {
+  try { return JSON.parse(v || '{}'); } catch (e) { return {}; }
+}
+
+router.get('/import', (req, res) => {
+  const runs = all('SELECT * FROM wp_imports ORDER BY id DESC LIMIT 12')
+    .map((r) => ({ ...r, stats: safeJson(r.stats_json) }));
+  const currentId = Number(req.query.run) || 0;
+  const current = currentId ? runs.find((r) => r.id === currentId)
+    || { ...(get('SELECT * FROM wp_imports WHERE id = ?', [currentId]) || {}), stats: {} } : null;
+  const mapped = {
+    posts: get("SELECT COUNT(*) c FROM wp_map WHERE wp_type = 'post'").c,
+    pages: get("SELECT COUNT(*) c FROM wp_map WHERE wp_type = 'page'").c,
+    products: get("SELECT COUNT(*) c FROM wp_map WHERE wp_type = 'product'").c,
+    media: get("SELECT COUNT(*) c FROM wp_map WHERE wp_type = 'attachment'").c,
+    redirects: get('SELECT COUNT(*) c FROM redirects').c,
+  };
+  render(res, 'admin/import', {
+    active: 'import', title: 'انتقال از وردپرس',
+    runs, current, mapped,
+    err: req.query.err ? String(req.query.err) : '',
+    ok: req.query.ok === '1',
+  });
+});
+
+router.post('/import', uploadWxr.single('file'), async (req, res) => {
+  // توکن CSRF پس از پارس شدن بدنهٔ multipart بررسی می‌شود
+  if (!req.body || req.body._csrf !== auth.csrfToken(req)) {
+    return res.status(403).send('توکن امنیتی نامعتبر است. صفحه را دوباره بارگذاری کنید.');
+  }
+  const file = req.file;
+  if (!file || !file.buffer || !file.buffer.length) {
+    return res.redirect('/admin/import?err=' + encodeURIComponent('فایلی انتخاب نشده است.'));
+  }
+  const filename = file.originalname || 'wordpress-export.xml';
+  if (!/\.xml$/i.test(filename)) {
+    return res.redirect('/admin/import?err=' + encodeURIComponent('فقط فایل XML خروجی وردپرس (WXR) پذیرفته می‌شود.'));
+  }
+
+  const opts = {
+    posts: String(req.body.posts) === '1',
+    pages: String(req.body.pages) === '1',
+    products: String(req.body.products) === '1',
+    media: String(req.body.media) === '1',
+    redirects: String(req.body.redirects) === '1',
+    draft: String(req.body.draft) === '1',
+    dryRun: String(req.body.dryRun) === '1',
+    uploadsDir: path.join(DATA_DIR, 'wp-uploads'),
+    userId: req.admin.id,
+  };
+
+  const runId = Number(run(
+    'INSERT INTO wp_imports (filename, size, status, user_id) VALUES (?,?,?,?)',
+    [filename, file.size || file.buffer.length, 'running', req.admin.id]
+  ).lastInsertRowid);
+
+  try {
+    const stats = await importWp.importWxr(file.buffer.toString('utf8'), opts, (msg) => {
+      console.log('[wp-import]', msg);
+    });
+    run('UPDATE wp_imports SET status = ?, stats_json = ? WHERE id = ?',
+      ['done', JSON.stringify(stats), runId]);
+    logActivity(req, 'import', 'wordpress', runId, {
+      filename, posts: stats.news, circulars: stats.circulars, pages: stats.pages,
+      products: stats.products, media: stats.media, dryRun: opts.dryRun,
+    });
+    res.redirect('/admin/import?run=' + runId + '&ok=1');
+  } catch (e) {
+    run('UPDATE wp_imports SET status = ?, error = ? WHERE id = ?', ['failed', e.message, runId]);
+    res.redirect('/admin/import?run=' + runId + '&err=' + encodeURIComponent(e.message));
+  }
 });
 
 /* ================= تنظیمات ================= */

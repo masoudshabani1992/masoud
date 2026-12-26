@@ -76,7 +76,11 @@ app.use(settings.locals);
 const { get: dbGet, run: dbRun } = require('./src/db');
 app.use((req, res, next) => {
   if (req.method !== 'GET' || req.path.startsWith('/admin') || req.path.startsWith('/api')) return next();
-  const row = dbGet('SELECT * FROM redirects WHERE from_path IN (?, ?)', [req.path, req.path + '/']);
+  let row = dbGet('SELECT * FROM redirects WHERE from_path IN (?, ?)', [req.path, req.path + '/']);
+  // لینک‌های قدیمی وردپرس با ?p=123 (پیش از تعریف پیوندهای یکتا)
+  if (!row && req.query && /^\d+$/.test(String(req.query.p || ''))) {
+    row = dbGet('SELECT * FROM redirects WHERE from_path = ?', ['/?p=' + String(req.query.p)]);
+  }
   if (!row) return next();
   dbRun('UPDATE redirects SET hits = hits + 1 WHERE id = ?', [row.id]);
   if (row.code === 410) return res.status(410).send('این محتوا حذف شده است.');

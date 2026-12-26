@@ -128,5 +128,6 @@ function backupDb(dbPath) {
 }
 
 module.exports = {
-  uploadImage, uploadAny, record, mediaById, removeMedia, UPLOAD_DIR, BACKUP_DIR, backupDb,
+  uploadImage, uploadAny, record, mediaById, removeMedia, imageSize, UPLOAD_DIR, BACKUP_DIR, backupDb,
+  SAFE_UPLOAD_TYPES: { ...IMAGE_TYPES, ...DOC_TYPES },
 };
