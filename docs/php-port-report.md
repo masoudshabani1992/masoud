@@ -47,7 +47,7 @@
 
 ## ۳) فایل تحویل
 
-📦 **`koosha-php-v1.zip`** (۶٫۸ مگابایت) — [دانلود از گوگل درایو](https://drive.google.com/file/d/1w9020cYG8rlK8Bt-WZ3s7eR6V6Uv6q1/view)
+📦 **`koosha-php-v1.zip`** (۶٫۸ مگابایت، لینک مستقیم دانلود) — [دانلود از گوگل درایو](https://drive.google.com/uc?export=download&id=1zlJR_T0A34j8omcjsgQH8xdbo18BLRMQ)
 
 داخلش: `index.php`، `.htaccess`، `app/`، `views/`، `css/ js/ img/ fonts/`، `uploads/`، `data/cms.db` و `README.md`.
 
