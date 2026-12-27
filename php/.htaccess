@@ -1,0 +1,26 @@
+# کوشا خودرو — CMS نسخهٔ PHP
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # فایل‌های واقعی (css/js/img/fonts/uploads) مستقیم سرو شوند
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # بقیهٔ درخواست‌ها به front controller
+  RewriteRule ^ index.php [L]
+</IfModule>
+
+# دسترسی به فایل دیتابیس و پوشهٔ اپ ممنوع
+<FilesMatch "\.(db|sqlite|sqlite3|db-wal|db-shm)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>

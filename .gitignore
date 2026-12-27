@@ -25,3 +25,11 @@ dist-preview/
 build-win/
 deliver/
 downloads/
+
+# نسخهٔ PHP: دارایی‌ها و دیتابیس در بستهٔ استقرار تزریق می‌شوند (scripts/make-php-zip.sh)
+php/data/*.db
+php/data/*.db-shm
+php/data/*.db-wal
+php/data/imports/
+php/uploads/*
+deliver/koosha-php-v1.zip
